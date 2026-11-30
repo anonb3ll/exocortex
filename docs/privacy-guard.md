@@ -203,3 +203,7 @@ guard.
   twin of the wire redaction; `locked: true` notes are skipped, not
   rewritten. The aligner does **not** read Chrome Dexie
   (`docs/federated-kg.md`).
+- **Projection is a third minimizer.** Contract v1 redacts
+  URL-shaped free text, hashes the URL to `origin_ref`, and drops
+  extra source keys. It is not `isUrlBlocked` and not the query
+  gate (`docs/projection.md`).

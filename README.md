@@ -42,7 +42,9 @@ Twenty tools registered in `src/mcp/server.ts`, consumed by the `unified-agent` 
 `exocortex_project_task_reference` returns a contract-v1 `task_reference` edge from
 the current focus anchor and a caller-supplied unified-agent task ID. It only returns
 the allowlisted, minimised record; the receiver must verify that the task exists and
-is non-terminal before persisting it.
+is non-terminal before persisting it. That tool is live over the native bridge;
+`exocortex_project_focus_anchor` is not. Captured page titles are replaced with the
+site label before projection. Operator details: `docs/projection.md`.
 
 `exocortex_get_bridge_status` reports CLI-side socket state (`mode`,
 `bridgeListening`, `peerConnected`, `socketPath`, `bridgeBackedTools`). It is
@@ -234,7 +236,7 @@ Eight data tools stay ephemeral **even with the bridge on**:
 Task-reference projection *is* live (it builds the focus-anchor record
 inside the service worker); `exocortex_project_focus_anchor` itself is
 not mapped, so calling it over a connected bridge still reads the empty
-in-process database. `exocortex_align_federated_kg` writes markdown to
+in-process database (`docs/projection.md`). `exocortex_align_federated_kg` writes markdown to
 disk either way, but sources entities from that same empty DB unless you
 first populated it in-process, so it is labelled ephemeral. Unbridged
 `exocortex_open_memory` throws rather than pretending a handle resolved.
@@ -384,6 +386,9 @@ directory to launch agents in.
 
 ## Documentation
 
+- `docs/projection.md` — contract-v1 focus-anchor / task-reference: wireSafe titles, ephemeral vs live tools, reserved kinds
+- `docs/ci.md` — Cloud Build CI, identity/tree-name gates, pinned secret scan
+- `docs/public-export.md` — this public tree is a fresh-repository export; export scripts are not shipped here
 - `docs/capture-consent.md` — CWS opt-in gate, storage key, B* seeding, fail-closed pitfalls
 - `docs/sidepanel.md` — dual search contracts, Librarian Vault vs MCP `exocortex_search_semantic_vault`, nudge banner
 - `docs/privacy-guard.md` — hostname blocklist, URL/DOM sanitization, shared query vs capture guards

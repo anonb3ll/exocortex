@@ -38,6 +38,15 @@ scripts/cloud-ci.sh <pr-number>
 
 Run that from a checkout of the commit you are testing. The script posts a commit status named `CI / build`. Details are in `docs/ci.md`.
 
+Before you push, the same identity gates CI runs:
+
+```bash
+bash scripts/check_commit_identity.sh --range origin/main..HEAD
+bash scripts/check_tree_names.sh
+```
+
+Those refuse personal names and handles in commit metadata and file contents (matched by digest, so this public tree does not store them as text), and refuse most Gmail addresses. `.env`, `*.pem`, `credentials.json` and similar files are gitignored; keep templates as `.env.example` or `.json.example`. A checkout-defined `.gitleaksignore` fails the secret scan. Operator page: `docs/ci.md`.
+
 ## Changes
 
 Keep a pull request focused. Do not commit `.env` files, browser profiles, or captured page text. Browser dwell capture stays off until the side panel toggle is on.

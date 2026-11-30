@@ -30,7 +30,7 @@ tags: [roadmap, exocortex, chrome-extension, second-brain, mcp]
   - Non-destructive parking of known `Distraction / Rabbit Hole` tabs into `Exocortex — Parked Context` — shipped.
 - **Phase 3.4 (Federated Knowledge Graph & Unified Agent Graph Alignment — SHIPPED for the sending half)**:
   - Federated KG → vault `Wiki/` aligner converting high-dwell research clusters into proposed Obsidian notes, honouring the write-dir allowlist and `locked: true` — shipped.
-  - Graph edge mapping: `exocortex_project_task_reference` returns a contract-v1 `task_reference` edge. The receiver must still verify the task exists and is non-terminal.
+  - Graph edge mapping: `exocortex_project_task_reference` returns a contract-v1 `task_reference` edge. The receiver must still verify the task exists and is non-terminal. Operator runbook: `docs/projection.md`.
   - ❌ **P2P sync between Exocortex local vault and unified-agent SQLite — struck, not deferred.** Explicitly prohibited ("no raw cross-device SQLite sharing," task #276). Cross-device state sharing goes through the typed projection contract, not raw SQLite.
 - **Post-3.4, unroadmapped (shipped, add to record)**: sanitized telemetry export (`77e2087`), native browser/MCP bridge (`b54638a`) — including 3 fail-open bridge reliability fixes and a live-Chrome verification harness (unified-agent task #278, 2026-08-07).
 

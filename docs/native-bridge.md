@@ -148,7 +148,8 @@ Roll back: `EXOCORTEX_NATIVE_BRIDGE=0` and remove the host manifest.
   Desktop rows: `docs/desktop-ingest.md`.
 - **Eight data tools stay ephemeral** even with a live peer, including
   `exocortex_project_focus_anchor` and `exocortex_detect_drift`. List:
-  README.
+  README. Task-reference projection *is* live; operator split:
+  `docs/projection.md`.
 - **Protocol v4 is fail-closed.** Version skew is rejected, not
   degraded into a `live` payload of the wrong shape.
 - **Focus entities are minimized too.** For a captured page the
@@ -161,7 +162,9 @@ Roll back: `EXOCORTEX_NATIVE_BRIDGE=0` and remove the host manifest.
   the label (the site, else the category). Other captured entities can
   contain titles, classifier paraphrases, or URL paths. `query_frames`
   filters on that same wire-visible entity. Agent-set anchors
-  (`set_focus_anchor`) pass through unchanged.
+  (`set_focus_anchor`) pass through unchanged. Projection uses this
+  same `wireSafeUserState` before `projectFocusAnchor`
+  (`docs/projection.md`).
 - **Stored goals carry their provenance, not their text.** The working
   memory stack and the cognitive checkpoints behind `restore_context`
   keep the full goal at rest (the side panel shows it to the user) and
