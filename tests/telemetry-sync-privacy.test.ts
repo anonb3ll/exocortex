@@ -11,7 +11,7 @@ describe("Task #214 / Option B Telemetry Sync Privacy Boundaries", () => {
       url: "https://banking.example.com/account/details?token=secret123",
       pageTitle: "Private Account Overview",
       activeDwellSeconds: 120,
-      cleanTextExcerpt: "CONFIDENTIAL BALANCE: $1,000,000. Account owner: Anthony.",
+      cleanTextExcerpt: "CONFIDENTIAL BALANCE: $1,000,000. Account owner: a person.",
       userActions: ["click_transfer", "input_password"]
     });
     frame.userState.intentCategory = "Deep Work (Drafting/Coding)";

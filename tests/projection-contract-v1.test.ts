@@ -134,7 +134,7 @@ describe("projectFocusAnchor — privacy (baseline 2026-08-07 section 6, MUST NO
     url: "https://banking.example.com/account/details?token=secret123",
     // fields an incautious refactor might spread onto the projection
     pageTitle: "Private Account Overview",
-    cleanTextExcerpt: "CONFIDENTIAL BALANCE: $1,000,000. Account owner: Anthony.",
+    cleanTextExcerpt: "CONFIDENTIAL BALANCE: $1,000,000. Account owner: a person.",
     textContent: "the entire page body",
     openTabsContext: [{ url: "https://mail.example.com/inbox", title: "Inbox" }],
     browsingHistory: ["https://a.example.com", "https://b.example.com"],

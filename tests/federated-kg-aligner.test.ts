@@ -108,14 +108,17 @@ describe("Task #181: Phase 3.4 Federated KG Alignment → Obsidian", () => {
     });
 
     test("shipping source does not hardcode a home directory", () => {
-      // Split so the anonymity checker does not flag this file; the exact
-      // personal home prefix is still what is asserted against.
-      const privateHome = "/home/" + "anthony";
+      // Any absolute per-user home prefix, not one particular user: the source
+      // must derive the home directory from os.homedir(). The sample is split
+      // so path scanners do not flag this file, and it proves the matcher
+      // recognises a private home before the source is held to it.
+      const privateHome = /\/(?:home|Users)\/[A-Za-z0-9._-]+/;
+      expect("/home/" + "builder-1" + "/vaults/main").toMatch(privateHome);
       const source = fs.readFileSync(
         path.join(import.meta.dir, "../src/mcp/federated-kg-aligner.ts"),
         "utf8"
       );
-      expect(source).not.toContain(privateHome);
+      expect(source).not.toMatch(privateHome);
     });
   });
 

@@ -14,6 +14,12 @@ if [ ! -s .ci/commit-identities ]; then
   exit 1
 fi
 bash scripts/check_commit_identity.sh --file .ci/commit-identities
+
+# File content, not just commit metadata. The archive has no index, so the
+# sweep walks the extracted tree (it skips the generated .ci/ metadata). Both
+# gates run on the image's own bun; neither needs `bun install`.
+echo "== tracked-file identity sweep"
+bash scripts/check_tree_names.sh --dir .
 # The gate's own suite runs further down, after the toolchain is installed: its
 # fixtures build throwaway git repositories, and this image ships no git until
 # the apt step below. Putting it here failed the build with `git: command not
@@ -36,6 +42,8 @@ echo "== node $(node --version) at $(command -v node)"
 # this line the suite would be dead weight (review of #3).
 echo "== commit identity gate self-test"
 bash scripts/check_commit_identity_test.sh
+echo "== tracked-file identity sweep self-test"
+bash scripts/check_tree_names_test.sh
 
 bash .ci/secret-scan.sh dir .
 

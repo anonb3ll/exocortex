@@ -20,6 +20,12 @@ jobs:
         with:
           fetch-depth: 0
 
+      # Before the identity gates: they run on bun (scripts/identity-match.ts).
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
       - name: Commit identity check
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
@@ -33,10 +39,11 @@ jobs:
       - name: Commit identity gate self-test
         run: bash scripts/check_commit_identity_test.sh
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
+      - name: Tracked-file identity sweep
+        run: bash scripts/check_tree_names.sh
+
+      - name: Tracked-file identity sweep self-test
+        run: bash scripts/check_tree_names_test.sh
 
       - name: Install Dependencies
         run: bun install
