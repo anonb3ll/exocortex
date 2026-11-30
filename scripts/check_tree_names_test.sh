@@ -135,16 +135,26 @@ set -e
 # The real tree passes under the production set. This is the check CI depends
 # on, and it is what keeps every identifier, whole or split, out of the repo,
 # this suite and the guard's own sources included.
+# Cloud Build runs this suite on a git archive, which has no index: there the
+# real tree is swept with --dir, as ci-step.sh does.
+real=()
+if ! git -C "$root" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  real=(--dir "$root")
+fi
 set +e
-output=$(bash "$root/scripts/check_tree_names.sh" 2>&1)
+output=$(bash "$root/scripts/check_tree_names.sh" ${real[@]+"${real[@]}"} 2>&1)
 code=$?
 set -e
 [ "$code" -eq 0 ] || fail "the repository itself fails the sweep: $output"
 
-# Both CI entry points run the sweep and this suite. Unwiring either fails here.
+# Both CI entry points run the sweep and this suite. Unwiring either, or
+# commenting the line out, fails here: comment lines are dropped first.
 for ci in "$root/.github/workflows/ci.yml" "$root/deploy/cloudbuild/ci-step.sh"; do
-  grep -q 'scripts/check_tree_names\.sh' "$ci" || fail "$(basename "$ci") does not run the sweep"
-  grep -q 'scripts/check_tree_names_test\.sh' "$ci" || fail "$(basename "$ci") does not run the sweep's suite"
+  live=$(grep -v '^[[:space:]]*#' "$ci")
+  printf '%s\n' "$live" | grep -Eq '(^|[[:space:]])bash scripts/check_tree_names\.sh' \
+    || fail "$(basename "$ci") does not run the sweep"
+  printf '%s\n' "$live" | grep -Eq '(^|[[:space:]])bash scripts/check_tree_names_test\.sh' \
+    || fail "$(basename "$ci") does not run the sweep's suite"
 done
 
 printf 'check_tree_names_test: ok\n'
