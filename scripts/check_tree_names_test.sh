@@ -147,9 +147,12 @@ code=$?
 set -e
 [ "$code" -eq 0 ] || fail "the repository itself fails the sweep: $output"
 
-# Both CI entry points run the sweep and this suite. Unwiring either, or
+# Every CI entry point runs the sweep and this suite. Unwiring either, or
 # commenting the line out, fails here: comment lines are dropped first.
-for ci in "$root/.github/workflows/ci.yml" "$root/deploy/cloudbuild/ci-step.sh"; do
+# Depot's workflow is a hand-kept copy of the Actions one, so it is checked
+# by name too — otherwise unwiring Depot leaves this green while one of the
+# three venues stops gating.
+for ci in "$root/.github/workflows/ci.yml" "$root/.depot/workflows/ci.yml" "$root/deploy/cloudbuild/ci-step.sh"; do
   live=$(grep -v '^[[:space:]]*#' "$ci")
   printf '%s\n' "$live" | grep -Eq '(^|[[:space:]])bash scripts/check_tree_names\.sh' \
     || fail "$(basename "$ci") does not run the sweep"
