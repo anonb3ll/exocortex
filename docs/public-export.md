@@ -64,5 +64,9 @@ EXOCORTEX_CI_GCP_PROJECT=<project> EXOCORTEX_CI_NO_STATUS=1 \
   bash scripts/cloud-ci.sh "$(git rev-parse HEAD)"
 ```
 
-The Cloud Build run is the only venue that executes the real-browser (B*)
-layer, because it supplies xvfb and Chrome.
+A local `bun run test` skips the real-browser (B\*) layer unless
+`EXOCORTEX_BROWSER_TESTS=1` and a display are set. Two venues run it: GitHub
+Actions `build` (the CI gate, which installs Chrome and runs the suite under
+`xvfb`), and the Cloud Build fallback above, which supplies the same. If you
+only ran the local form, say so — a skipped B\* layer is not evidence the
+extension loads.
