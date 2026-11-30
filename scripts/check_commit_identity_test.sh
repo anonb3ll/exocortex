@@ -6,11 +6,14 @@
 # retired name whatever the address, and a Co-authored-by trailer claiming the
 # operator identity. Findings name the SHA and the field, never the address.
 #
-# Forbidden strings are assembled at runtime so this file stays clean.
+# The real identifiers never appear here, whole or in pieces: every case runs
+# against a test digest set built from neutral sample tokens and passed with
+# --digests. tests/commit-identity-check.test.ts checks the production set's
+# shape without revealing what it matches.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-check=$root/scripts/check_commit_identity.sh
+gate=$root/scripts/check_commit_identity.sh
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -19,10 +22,19 @@ fail() {
   exit 1
 }
 
-handle() { printf '%s%s' ant mbel; }
-gmail() { printf '%s@%s.%s' "$1" "$(printf '%s%s' gm ail)" "$(printf '%s%s' c om)"; }
+first=zzsamplefirst
+surname=zzsamplelast
+handle=zzsamplehandle
+digests=$work/digests.json
+bun "$root/scripts/identity-match.ts" sample "$first" "$surname" "$handle" >"$digests"
+
+check() { "$gate" --digests "$digests" "$@"; }
+
+handle() { printf '%s' "$handle"; }
+gmail() { printf '%s@%s' "$1" gmail.com; }
 operator_mail() { gmail "$(handle)"; }
-full_name() { printf '%s %s' "$(printf '%s%s' Anth ony)" "$(printf '%s%s' Bell ino)"; }
+# Capitalised, as a display name would be; matching is case-insensitive.
+full_name() { printf '%s %s' Zzsamplefirst Zzsamplelast; }
 
 new_repo() {
   local dir=$1
@@ -39,7 +51,7 @@ head_of() { git -C "$1" rev-parse HEAD; }
 accepts() {
   local repo=$1 base=$2 head=$3 label=$4 output code
   set +e
-  output=$("$check" --range "$base..$head" --repo "$repo" 2>&1)
+  output=$(check --range "$base..$head" --repo "$repo" 2>&1)
   code=$?
   set -e
   if [ "$code" -ne 0 ]; then
@@ -53,7 +65,7 @@ accepts() {
 rejects() {
   local repo=$1 base=$2 head=$3 label=$4 field=$5 secret=$6 output code
   set +e
-  output=$("$check" --range "$base..$head" --repo "$repo" 2>&1)
+  output=$(check --range "$base..$head" --repo "$repo" 2>&1)
   code=$?
   set -e
   if [ "$code" -eq 0 ]; then
@@ -149,21 +161,34 @@ GIT_AUTHOR_NAME='Ant' \
 head=$(head_of "$repo")
 git -C "$repo" log -z --format='%H%n%an%n%ae%n%cn%n%ce%n%b' "$base..$head" >"$work/identities"
 set +e
-output=$("$check" --file "$work/identities" 2>&1)
+output=$(check --file "$work/identities" 2>&1)
 code=$?
 set -e
 if [ "$code" -ne 0 ]; then
   fail "--file mode rejected the operator identity: $output"
 fi
 
-# The gate's own source is a tracked file in a public repository, so it must
-# carry neither half of the retired name nor the handle as a literal. This is
-# the regression test for the name that used to be written out at :54 while the
-# comment above it claimed runtime assembly.
-for literal in "$(printf '%s%s' 'anth' 'ony')" "$(printf '%s%s' 'bell' 'ino')" "$(handle)"; do
-  if grep -F -i -q -- "$literal" "$check"; then
-    fail 'the gate source contains an identity literal'
-  fi
-done
+# The production set really is in force: without --digests a commit carrying
+# only the sample tokens passes, so the sample set above is not what CI runs.
+repo=$work/production
+new_repo "$repo"
+base=$(base_of "$repo")
+GIT_AUTHOR_NAME="$(full_name)" \
+  GIT_AUTHOR_EMAIL='1+anonb3ll@users.noreply.github.com' \
+  git -C "$repo" commit -q --allow-empty -m 'sample only'
+if ! "$gate" --range "$base..$(head_of "$repo")" --repo "$repo" >/dev/null 2>&1; then
+  fail 'the production digest set matched a sample token'
+fi
+
+# The gate's own sources hold no identifier, whole or split into pieces. The
+# tree sweep matches by digest over text joined across quotes and spaces, so
+# 'ab' 'cd' style reassembly is caught. This is the regression test for the
+# fragments #2832 removed.
+copy=$work/gate-source
+mkdir -p "$copy"
+cp "$gate" "$root/scripts/check_commit_identity.ts" "$root/scripts/identity-match.ts" "$copy/"
+if ! output=$(bash "$root/scripts/check_tree_names.sh" --dir "$copy" 2>&1); then
+  fail "the gate source contains an identifier: $output"
+fi
 
 printf 'check_commit_identity_test: ok\n'

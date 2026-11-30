@@ -3,8 +3,20 @@ import { spawnSync } from "child_process";
 import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
+import {
+  Matcher,
+  PRODUCTION_DIGESTS,
+  ROLES,
+  sampleDigests,
+  validateDigests,
+} from "../scripts/identity-match";
 
 const SCRIPT = join(import.meta.dir, "..", "scripts/check_commit_identity.sh");
+
+// Neutral sample identifiers. The production digests are never reversed here:
+// behaviour is exercised against this test set, passed with --digests.
+const SAMPLE_HANDLE = "zzsamplehandle";
+const SAMPLE = sampleDigests("zzsamplefirst", "zzsamplelast", SAMPLE_HANDLE);
 
 // Split so this tracked file does not itself contain a Gmail address.
 const GMAIL = "planted" + "@" + "gmail.com";
@@ -35,8 +47,10 @@ function git(cwd: string, args: string[], env: Record<string, string> = {}) {
   return result.stdout.trim();
 }
 
+let digestsFile = "";
+
 function check(dir: string, range: string) {
-  return spawnSync("bash", [SCRIPT, "--repo", dir, "--range", range], {
+  return spawnSync("bash", [SCRIPT, "--repo", dir, "--range", range, "--digests", digestsFile], {
     encoding: "utf8",
     env: GIT_ENV,
   });
@@ -59,6 +73,8 @@ describe("commit identity check", () => {
     );
     git(dir, ["commit", "--allow-empty", "-m", "base"]);
     base = head(dir);
+    digestsFile = join(dir, "..", `${dir.split("/").pop()}-digests.json`);
+    writeFileSync(digestsFile, JSON.stringify(SAMPLE));
   });
 
   beforeEach(() => {
@@ -68,6 +84,7 @@ describe("commit identity check", () => {
 
   afterAll(() => {
     if (dir) rmSync(dir, { recursive: true, force: true });
+    if (digestsFile) rmSync(digestsFile, { force: true });
   });
 
   test("a planted Gmail commit fails and the address is not printed", () => {
@@ -94,7 +111,7 @@ describe("commit identity check", () => {
   });
 
   test("a noreply address that embeds the handle passes", () => {
-    const noreply = "7+" + "ant" + "mbel" + "@users.noreply.github.com";
+    const noreply = `7+${SAMPLE_HANDLE}@users.noreply.github.com`;
     git(dir, ["commit", "--allow-empty", "-m", "private noreply"], {
       GIT_AUTHOR_NAME: "anonb3ll",
       GIT_AUTHOR_EMAIL: noreply,
@@ -102,6 +119,18 @@ describe("commit identity check", () => {
       GIT_COMMITTER_EMAIL: PUBLIC_EMAIL,
     });
     expect(check(dir, `${base}..HEAD`).status).toBe(0);
+  });
+
+  test("the handle in a non-noreply address fails", () => {
+    git(dir, ["commit", "--allow-empty", "-m", "handle"], {
+      GIT_AUTHOR_NAME: "anonb3ll",
+      GIT_AUTHOR_EMAIL: `${SAMPLE_HANDLE}@example.com`,
+      GIT_COMMITTER_NAME: "anonb3ll",
+      GIT_COMMITTER_EMAIL: PUBLIC_EMAIL,
+    });
+    const result = check(dir, `${base}..HEAD`);
+    expect(result.status).toBe(1);
+    expect(result.stdout + result.stderr).not.toContain(SAMPLE_HANDLE);
   });
 
   test("GitHub noreply and web-flow committers pass", () => {
@@ -149,8 +178,39 @@ describe("commit identity check", () => {
     expect(raw.status).toBe(0);
     const path = join(dir, "identities");
     writeFileSync(path, raw.stdout);
-    const result = spawnSync("bash", [SCRIPT, "--file", path], { encoding: "utf8", env: GIT_ENV });
+    const result = spawnSync("bash", [SCRIPT, "--file", path, "--digests", digestsFile], {
+      encoding: "utf8",
+      env: GIT_ENV,
+    });
     expect(result.status).not.toBe(0);
     expect(result.stdout + result.stderr).not.toContain(GMAIL);
+  });
+});
+
+describe("identity digest set", () => {
+  // Shape only: the test must not reveal what the production set matches.
+  test("the production set is non-empty and well formed", () => {
+    expect(PRODUCTION_DIGESTS.length).toBeGreaterThanOrEqual(ROLES.length);
+    expect(() => validateDigests([...PRODUCTION_DIGESTS])).not.toThrow();
+    expect(new Set(PRODUCTION_DIGESTS.map((d) => d.sha256)).size).toBe(PRODUCTION_DIGESTS.length);
+  });
+
+  test("the production set matches none of the sample tokens", () => {
+    const production = new Matcher(PRODUCTION_DIGESTS);
+    expect(production.hits("zzsamplefirst zzsamplelast zzsamplehandle")).toEqual([]);
+  });
+
+  test("a malformed set is refused", () => {
+    expect(() => validateDigests([])).toThrow();
+    expect(() => validateDigests([{ role: "first", sha256: "x", length: 7 }])).toThrow();
+    expect(() => validateDigests(SAMPLE.slice(0, 2))).toThrow();
+  });
+
+  test("matching joins pieces and ignores case", () => {
+    const m = new Matcher(SAMPLE);
+    expect([...m.roles("'ZZSAMPLE' + 'first'")]).toEqual(["first"]);
+    expect(m.isExactly("ZzSampleHandle", "handle")).toBe(true);
+    expect(m.isExactly("zzsamplehandle1", "handle")).toBe(false);
+    expect(m.hits("nothing to see")).toEqual([]);
   });
 });

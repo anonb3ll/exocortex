@@ -34,10 +34,19 @@ checks at all. `scripts/cloud-ci.sh` runs the same steps in the same order.
    `scripts/cloud-ci.sh` writes this file before submit). The file covers
    commits added by a PR or branch, the requested commit if it is already on
    main, or all commits reachable from the target before the first main push.
-   Then CI installs system
-   packages (xvfb, unzip, Node, git, curl), runs the identity gate's own suite
-   (`bash scripts/check_commit_identity_test.sh`; it needs the git that step
-   just installed, because every case builds a throwaway repository), then
+   `bash scripts/check_tree_names.sh --dir .` then sweeps the exported files
+   for the operator's personal identifiers (file content, where the identity
+   check covers commit metadata). The sweep covers every regular file; it
+   skips a file with a NUL in its first 8 KiB, like `grep -I`, so a name
+   embedded in an image or an archive in the tree is not seen by it, and
+   `--dir` walks only directories and regular files, so a symlink is not
+   followed. Both gates run on the image's bun and match
+   by SHA-256 digest (`scripts/identity-match.ts`), so the repository holds
+   neither the identifiers nor fragments of them. Then CI installs system
+   packages (xvfb, unzip, Node, git, curl), runs the two gates' own suites
+   (`bash scripts/check_commit_identity_test.sh` and
+   `bash scripts/check_tree_names_test.sh`; they need the git that step
+   just installed, because their cases build throwaway repositories), then
    secret-scans the exported source
    → `bun install --frozen-lockfile` →
    Puppeteer's Chrome and its libraries → `bun run build` →
