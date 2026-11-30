@@ -1,10 +1,10 @@
 # CI
 
 CI is GitHub Actions: `.github/workflows/ci.yml`, one `build` job on
-`ubuntu-latest`, on every pull request and every push to `main`. It runs the
-anonymity check, the commit-identity check, `bun install`, Puppeteer's Chrome,
-`bun run build`, and the whole suite including the real-browser (B\*) layer
-under `xvfb`.
+`ubuntu-latest`, on every pull request and every push to `main`. It scans the
+introduced commits for credentials, runs the commit-identity check,
+`bun install`, Puppeteer's Chrome, `bun run build`, and the whole suite
+including the real-browser (B\*) layer under `xvfb`.
 
 The `build` check run is what the merge gate requires.
 
