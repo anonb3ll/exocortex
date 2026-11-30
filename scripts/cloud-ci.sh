@@ -5,10 +5,13 @@
 #   scripts/cloud-ci.sh <pr-number | branch | sha>
 #   scripts/cloud-ci.sh --reconcile <build-id> <pr-number | branch | sha>
 #
-# Why this exists: GitHub-hosted Actions jobs are refused (account billing) and
-# the Depot minute cap is reached, so neither workflow file runs. This runs
-# the same steps (deploy/cloudbuild/ci.yaml) on Cloud Build's default pool,
-# whose default machine is covered by a monthly free build-minute allowance.
+# Fallback runner for when GitHub Actions is unavailable. CI itself is
+# .github/workflows/ci.yml; this runs the same steps (deploy/cloudbuild/ci.yaml)
+# on Cloud Build's default pool and posts `CI / build`, which the merge gate no
+# longer requires - a fallback run is evidence to read, not a gate to satisfy.
+# Before 2026-11-30 this was the only venue, because Actions was refused for
+# billing and the Depot cap was reached; the repository is public now and the
+# Actions job runs green.
 #
 # The source that is built is `git archive <sha>`: the commit and nothing
 # else, whatever this checkout has modified. The build config comes from THIS
