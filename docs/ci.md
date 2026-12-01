@@ -100,6 +100,9 @@ CI vendor and one set of checks, not about this line item.
 | `set EXOCORTEX_CI_GCP_PROJECT` | Export the project id. The script also accepts `UA_CI_GCP_PROJECT`. |
 | `Secret scan found potential credentials` | Inspect the affected commit range privately with Gitleaks. CI suppresses scanner output. |
 | `Secret scan refuses a source .gitleaksignore` | Remove the ignore file from the scan checkout. CI does not accept checkout-defined suppression. |
+| `<sha> author-email` / `committer-name` / `co-authored-by` | Commit identity gate. Hits never print the name. Operator Gmail is allowed on author/committer only; trailers and any other Gmail fail. |
+| `path:line` from the tree sweep, no matching text | A personal identifier (split or whole) is in that file. The allow list is empty. |
+| `check_tree_names_test` / `check_commit_identity_test` fail | The gate source, CI wiring, or sample-digest cases changed. Suites ignore commented CI lines; they still fail if a gate is unwired. |
 
 To run without posting a status, set `EXOCORTEX_CI_NO_STATUS=1`. The build is
 still billed.
@@ -120,3 +123,49 @@ still billed.
 | `EXOCORTEX_CI_REPO` | this repository | `owner/name` the status is posted to. |
 | `EXOCORTEX_CI_NO_STATUS` | unset | `1` runs the build and posts nothing. |
 | `EXOCORTEX_CI_FORCE` | unset | `1` submits although a run for the commit is pending. |
+
+## Identity and secret gates
+
+Two gates run **before** `bun install`. Both use the image's bun; neither
+needs dependencies. Identifiers are matched by SHA-256 digest
+(`scripts/identity-match.ts`): the text is lowercased and reduced to
+`[a-z0-9]`, then every window of an identifier's length is hashed. That
+catches a value split across quotes, concatenation, or line breaks, and
+one embedded in a longer word. Hits print `path:line` or
+`<sha> <field>` only — never the matching text. The allow list is empty.
+
+| Gate | Command | What it covers |
+|---|---|---|
+| Commit identity | `bash scripts/check_commit_identity.sh --range BASE..HEAD` | Author/committer name and email, and every `Co-authored-by` trailer |
+| Tree names | `bash scripts/check_tree_names.sh` | Tracked file contents (`git ls-files`). `--dir .` walks a `git archive` tree instead, skipping `.git` / `.ci` / `node_modules` / `dist` at the **top level only** |
+| Secret scan | `bash scripts/secret-scan.sh git HEAD [BASE]` | Checksum-pinned Gitleaks **8.30.1**. `dir DIRECTORY` scans an exported tree |
+
+Commit-identity rules:
+
+- The full name (both halves) or the handle anywhere in a name, address, or trailer fails, and so does any address at the Gmail domain.
+- The operator's own address is allowed in **author and committer fields** so a GitHub merge commit can land. The same address in a `Co-authored-by` trailer is refused — a merge never adds one.
+- GitHub noreply addresses, the `web-flow` committer name, and `[bot]` accounts are allowed.
+- Cloud Build uploads a git archive (no commits). `scripts/cloud-ci.sh` writes the same `git log` stream to `.ci/commit-identities`; the step reads it with `--file`.
+
+`--dir` skips a file with a NUL in its first 8 KiB (`grep -I` behaviour), so a name inside an image or archive is not seen, and it does not follow symlinks. The digest approach stops plain-text and code search; it is not a defence against reversing a short unsalted digest.
+
+Each gate has a self-test (`scripts/check_commit_identity_test.sh`,
+`scripts/check_tree_names_test.sh`). Those suites need `git` because
+their cases build throwaway repositories (the Cloud Build fallback
+installs it with `apt-get install git`). Behavioural cases use a **sample** digest set
+(`zzsamplefirst` / `zzsamplelast` / `zzsamplehandle` via
+`bun scripts/identity-match.ts sample …`), not the production set.
+
+On the Cloud Build fallback the secret scan also runs on the complete
+source bundle **before** submit, then again on the uploaded tree. Checkout-defined
+`.gitleaksignore` is refused (Gitleaks would still load it). CI prints
+a generic outcome; inspect a failing range privately.
+
+Local check before you push:
+
+```bash
+bash scripts/check_commit_identity.sh --range origin/main..HEAD
+bash scripts/check_tree_names.sh
+bash scripts/check_commit_identity_test.sh
+bash scripts/check_tree_names_test.sh
+```

@@ -143,7 +143,9 @@ returns `null`.
 - **Not Chrome capture.** Side-panel timeline, Librarian Vault, and
   bridged search never see poller rows. `exocortex_align_federated_kg`
   is the same split: it reads CLI `semantic_vault` +
-  `cognitive_frames`, not `db.frames`.
+  `cognitive_frames`, not `db.frames`. Projection is the same split
+  again: `handleGetFocusAnchor` reads `cognitive_frames`, so a
+  desktop window cannot be projected (`docs/projection.md`).
 - **`query_frames` is the wrong table.** It is bridge-backed and reads
   `cognitive_frames`. A connected peer still will not list desktop
   windows.

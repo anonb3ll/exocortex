@@ -42,7 +42,7 @@ chrome.sidePanel  (gesture: popup Open Side Panel, or Chrome's menu)
 | Hybrid search | `src/sidepanel/semantic-search.ts` | Query gate + `requestPanelEmbedding` |
 | Result rows | `src/sidepanel/result-cards.ts` | DOM-built rows; captured strings set as text only |
 | Timestamps | `src/sidepanel/format-time.ts` | `Today 14:05` / `Yesterday 09:12` / `Nov 12 16:40` |
-| Mobile preview | `src/lib/mobile-slice.ts` + `mobile-slice-view.ts` | Sanitized envelope |
+| Mobile preview | `src/lib/mobile-slice.ts` + `mobile-slice-view.ts` | Sanitized envelope; empty source uses placeholders rather than throwing (`docs/projection.md`) |
 | Vault write | `src/lib/agents/librarian-agent.ts` | Index on dwell in the service worker |
 | Vault search (MCP) | `src/mcp/tools.ts` `handleSearchSemanticVault` | Not bridge-backed |
 | Nudge | `src/lib/agents/neuroergonomic-nudge-agent.ts` | `GET_TELEMETRY.nudge` |

@@ -34,6 +34,15 @@ everything shipped to `main` before this file existed, reconstructed from
 
 ### Added
 
+- Projection operator runbook (`docs/projection.md`): contract-v1
+  `exocortex_project_focus_anchor` is ephemeral,
+  `exocortex_project_task_reference` is live; captured titles become
+  the site label; desktop poller rows cannot be projected; reserved
+  `KIND_FIELDS` are not MCP tools.
+- CI operator docs: identity exemption (author/committer vs
+  `Co-authored-by`), digest matcher, tree-sweep limits, local gate
+  commands (`docs/ci.md`, `CONTRIBUTING.md`). `docs/public-export.md`
+  recast for this public tree (export scripts are not shipped).
 - Desktop-ingest operator runbook (`docs/desktop-ingest.md`): the
   CLI active-window poller and `exocortex_record_desktop_frame` write
   MCP-process `db.frames` (`sourceType: "desktop_window"`), not Chrome;

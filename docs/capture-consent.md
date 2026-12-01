@@ -140,6 +140,7 @@ await seedCaptureConsent(browser);
   is incomplete — capture is still off until the side-panel toggle.
 - **Not MCP `consentBasis`.** That field is projection/ingest metadata
   (`standing_local_capture`, etc.). It does not open the Chrome gate.
+  Operator page: `docs/projection.md`.
 - **Not Focus Shield.** `focus_shield_enabled` only controls the
   overlay. Shield evaluation still needs consented dwells to classify
   tabs.

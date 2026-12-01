@@ -38,7 +38,7 @@ Twenty tools registered in `src/mcp/server.ts` (`tests/mcp-tool-surface.test.ts`
 
 - **Memory & Search**: `exocortex_search_memory`, `exocortex_open_memory`, `exocortex_semantic_search`, `exocortex_search_semantic_vault`, `exocortex_query_frames`
 - **Context & Checkpoints**: `exocortex_create_cognitive_checkpoint`, `exocortex_restore_context`, `exocortex_get_working_memory_stack`, `exocortex_get_focus_anchor`, `exocortex_set_focus_anchor`
-- **Projection**: `exocortex_project_focus_anchor`, `exocortex_project_task_reference`
+- **Projection**: `exocortex_project_focus_anchor` (ephemeral), `exocortex_project_task_reference` (live over the bridge). Captured titles become the site label; operator runbook: `docs/projection.md`.
 - **Ingest**: `exocortex_record_frame`, `exocortex_record_desktop_frame`, `exocortex_summarize_page`
 - **Telemetry & ops**: `exocortex_get_cognitive_load_telemetry`, `exocortex_get_sanitized_telemetry_export`, `exocortex_detect_drift`, `exocortex_align_federated_kg`, `exocortex_get_bridge_status`
 
@@ -70,6 +70,7 @@ When pair programming with agents:
 - **Check bridge health**: `exocortex_get_bridge_status()` — read `data.mode` / `data.peerConnected`, not the envelope `source`.
 - **Sync to Obsidian**: `exocortex_align_federated_kg()` exports non-sensitive entities to `$UA_VAULT_PATH/Wiki`. Seed `exocortex_record_frame` in the **same** CLI process first; a live bridge does not feed this tool. `processedEntities: 0` means the CLI Dexie was empty (`docs/federated-kg.md`).
 - **Summarize a page**: `exocortex_summarize_page` is not Gemini Nano over the bridge. In the MCP CLI it truncates in-process `page_text` (`docs/built-in-ai.md`).
+- **Project a task edge** (live, if the bridge is connected): `exocortex_project_task_reference({taskId, confidence})` returns a minimized `task_reference`. `exocortex_project_focus_anchor` is not bridge-backed — seed the CLI Dexie or expect `"no focus anchor captured yet"`. Desktop poller rows cannot be projected (`docs/projection.md`).
 
 The CLI starts a desktop active-window poller only where it can read a window: an X11 session or macOS (`EXOCORTEX_DESKTOP_POLLING=1` forces it on, `=0` forces it off). A Wayland session starts it off, because `xdotool`/`xprop` see only XWayland windows there — omaCortex is the OS-level source on that desktop. Those frames write to the MCP process's throwaway IndexedDB, not Chrome. They are not `exocortex_query_frames` rows. Operator runbook: `docs/desktop-ingest.md`.
 
@@ -97,6 +98,8 @@ Env vars, native-host wrapper, and `GET_BRIDGE_HEALTH` vs
 | MCP `exocortex_search_semantic_vault` empty while the panel lists snippets | Tool is not bridge-backed; panel reads Chrome Dexie | `docs/sidepanel.md` |
 | `exocortex_align_federated_kg` writes nothing / empty Wiki | CLI Dexie empty; Chrome vault and desktop poller frames are not inputs | `docs/federated-kg.md` |
 | `exocortex_summarize_page` is a truncated snippet, not a Nano summary | MCP CLI has no `window.ai`; tool truncates CLI `page_text` | `docs/built-in-ai.md` |
+| `exocortex_project_focus_anchor` throws `no focus anchor captured yet` with the bridge up | Tool is not in `BRIDGE_BACKED_TOOLS`; CLI Dexie is empty | `docs/projection.md` — use `exocortex_project_task_reference` for the live path |
+| Projected `focus_entity` is the site, not the page title | `wireSafeUserState` runs before the projector on captured frames | `docs/projection.md`, `docs/native-bridge.md` |
 | Timeline search shows URLs, mobile slice does not | One `#search-input`, two contracts | `docs/sidepanel.md` |
 | "Neuroergonomic Recommendation" with Focus Shield off | Nudge banner is advisory `GET_TELEMETRY`, not the overlay | `docs/focus-shield.md`, `docs/sidepanel.md` |
 | Working memory **Resume** does nothing | Handler only honors `data-url` reopen buttons | `docs/sidepanel.md` |
