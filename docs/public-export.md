@@ -26,5 +26,5 @@ development home and are **not shipped here**. There is no
   must be tracked — `.gitignore` cannot tell public from private
   bytes in a `.pem`.
 
-Setup, tests, and the hand-started Cloud Build job:
-[`CONTRIBUTING.md`](../CONTRIBUTING.md) and [`docs/ci.md`](ci.md).
+Setup and tests: [`CONTRIBUTING.md`](../CONTRIBUTING.md). CI is the GitHub
+Actions `build` job, with a Cloud Build fallback: [`docs/ci.md`](ci.md).

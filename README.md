@@ -387,7 +387,7 @@ directory to launch agents in.
 ## Documentation
 
 - `docs/projection.md` — contract-v1 focus-anchor / task-reference: wireSafe titles, ephemeral vs live tools, reserved kinds
-- `docs/ci.md` — Cloud Build CI, identity/tree-name gates, pinned secret scan
+- `docs/ci.md` — GitHub Actions CI (Cloud Build fallback), identity/tree-name gates, pinned secret scan
 - `docs/public-export.md` — this public tree is a fresh-repository export; export scripts are not shipped here
 - `docs/capture-consent.md` — CWS opt-in gate, storage key, B* seeding, fail-closed pitfalls
 - `docs/sidepanel.md` — dual search contracts, Librarian Vault vs MCP `exocortex_search_semantic_vault`, nudge banner
