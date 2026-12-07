@@ -9,7 +9,9 @@ bun install
 bun run build
 ```
 
-`bun.lock` is the lockfile `bun install` uses. CI installs with `bun install --frozen-lockfile`.
+`bun.lock` is the lockfile `bun install` uses. GitHub Actions (the merge
+gate) runs `bun install`. The Cloud Build fallback is the venue that
+installs with `bun install --frozen-lockfile`.
 
 ## Tests
 
@@ -29,14 +31,21 @@ A skipped browser test is not evidence the extension loads.
 
 ## CI
 
-GitHub Actions and Depot do not run for this repository. CI is a Cloud Build job started by hand:
+CI is GitHub Actions: `.github/workflows/ci.yml`, one `build` job on
+every pull request and every push to `main`. That check is the merge
+gate. `.depot/workflows/ci.yml` is a hand-kept copy and does not run.
+
+If Actions is unavailable, Cloud Build is the fallback:
 
 ```bash
 export EXOCORTEX_CI_GCP_PROJECT=<your-gcp-project>
 scripts/cloud-ci.sh <pr-number>
 ```
 
-Run that from a checkout of the commit you are testing. The script posts a commit status named `CI / build`. Details are in `docs/ci.md`.
+Run that from a checkout of the commit you are testing. The script
+posts a commit status named `CI / build`, which the merge gate no
+longer requires. Details, step lists, and the Actions vs Cloud Build
+differences: `docs/ci.md`.
 
 Before you push, the same identity gates CI runs:
 

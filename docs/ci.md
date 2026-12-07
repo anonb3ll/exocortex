@@ -8,6 +8,47 @@ including the real-browser (B\*) layer under `xvfb`.
 
 The `build` check run is what the merge gate requires.
 
+## What the Actions job does
+
+Order matches `.github/workflows/ci.yml`:
+
+1. `actions/checkout@v4` with `fetch-depth: 0` and
+   `persist-credentials: false`.
+2. `bash scripts/secret-scan.sh git "$HEAD_SHA" "$BASE_SHA"` — introduced
+   commits only (`github.event.pull_request.base.sha` /
+   `github.event.before`).
+3. `oven-sh/setup-bun@v2` with `bun-version: latest` (needed before the
+   identity gates; they run on bun).
+4. Commit identity: `--range BASE..HEAD` on a pull request, `--range
+   before..sha` on a push that is not the first, otherwise `--range
+   $GITHUB_SHA`.
+5. `bash scripts/check_commit_identity_test.sh`.
+6. `bash scripts/check_tree_names.sh` — tracked files via `git ls-files`
+   (no `--dir`).
+7. `bash scripts/check_tree_names_test.sh`.
+8. `bun install` — **not** `--frozen-lockfile`.
+9. `bunx puppeteer browsers install chrome`.
+10. `sudo apt-get update && sudo apt-get install -y xvfb`.
+11. `bun run build`.
+12. `EXOCORTEX_BROWSER_TESTS=1 EXOCORTEX_EMBEDDER_TESTS=1 xvfb-run -a bun run test`.
+
+`.depot/workflows/ci.yml` is a hand-kept copy mapped to
+`depot-ubuntu-latest`. It does **not** run, and it is not a drop-in of
+the Actions job: it omits `persist-credentials: false` and the
+secret-scan step.
+
+## Actions vs Cloud Build fallback
+
+| | GitHub Actions (merge gate) | Cloud Build (`scripts/cloud-ci.sh`) |
+|---|---|---|
+| Image | `ubuntu-latest` + `setup-bun@v2` (`bun-version: latest`) | `oven/bun:1-debian` |
+| Install | `bun install` | `bun install --frozen-lockfile` |
+| Identity | `git log` `--range` on the checkout | `--file .ci/commit-identities` (archive has no commits) |
+| Tree sweep | `check_tree_names.sh` (`git ls-files`) | `--dir .` on the archive |
+| Secret scan | introduced commits (`git HEAD BASE`) | complete source **before** submit, then `dir .` on the upload |
+| Status | Actions `build` check run | `CI / build` commit status, **not** required to merge |
+| When | every PR and every push to `main` | when Actions is unavailable |
+
 ## Why this changed
 
 Until 2026-11-30 CI ran on Google Cloud Build through `scripts/cloud-ci.sh`,
@@ -15,10 +56,8 @@ because GitHub refused hosted jobs for this account and the Depot plan's minute
 cap was reached, so pull requests showed no checks at all. Neither is true any
 more: the repository is public, so standard Actions minutes cost nothing, and
 the job runs green. Cloud Build was a second vendor running the same steps for
-the same answer.
-
-`.depot/workflows/ci.yml` still describes the job mapped to
-`depot-ubuntu-latest`; it does not run.
+the same answer. Depot remains a file in the tree, not a running job — see
+the copy caveat above.
 
 ## Fallback: Cloud Build
 

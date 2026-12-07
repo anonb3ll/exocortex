@@ -60,7 +60,10 @@ focus_anchor record  (≤ 8 KiB)
 `KIND_FIELDS` also names `cognitive_frame`, `checkpoint`,
 `telemetry`, and `vault_proposal`. Those are **schema
 reservations**: no MCP projector, no bridge type. Do not call
-them APIs.
+them APIs. Live load/fatigue tools are
+`exocortex_get_cognitive_load_telemetry` /
+`exocortex_get_sanitized_telemetry_export` (`docs/telemetry.md`),
+not a `telemetry` projection kind.
 
 Desktop poller / `exocortex_record_desktop_frame` write
 `db.frames` only. Projection reads `cognitive_frames`. Those

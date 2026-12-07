@@ -4,7 +4,7 @@
 
 ## Requirements
 
-- [Bun](https://bun.sh) 1, on your `PATH`. CI uses the `oven/bun:1` image. From the repository root: `bun install`, then `bun run build`. Load the unpacked `dist/` directory.
+- [Bun](https://bun.sh) 1, on your `PATH`. GitHub Actions installs it with `oven-sh/setup-bun@v2` (`bun-version: latest`). The Cloud Build fallback uses the `oven/bun:1-debian` image. From the repository root: `bun install`, then `bun run build`. Load the unpacked `dist/` directory.
 - Chrome 114 or newer. The side panel is the dashboard, and that API shipped in Chrome 114.
 
 ---
@@ -40,7 +40,7 @@ Twenty tools registered in `src/mcp/server.ts` (`tests/mcp-tool-surface.test.ts`
 - **Context & Checkpoints**: `exocortex_create_cognitive_checkpoint`, `exocortex_restore_context`, `exocortex_get_working_memory_stack`, `exocortex_get_focus_anchor`, `exocortex_set_focus_anchor`
 - **Projection**: `exocortex_project_focus_anchor` (ephemeral), `exocortex_project_task_reference` (live over the bridge). Captured titles become the site label; operator runbook: `docs/projection.md`.
 - **Ingest**: `exocortex_record_frame`, `exocortex_record_desktop_frame`, `exocortex_summarize_page`
-- **Telemetry & ops**: `exocortex_get_cognitive_load_telemetry`, `exocortex_get_sanitized_telemetry_export`, `exocortex_detect_drift`, `exocortex_align_federated_kg`, `exocortex_get_bridge_status`
+- **Telemetry & ops**: `exocortex_get_cognitive_load_telemetry` (live snapshot, includes a minimized `activeFrame`), `exocortex_get_sanitized_telemetry_export` (metrics only, no frame), `exocortex_detect_drift` (ephemeral — not the overlay), `exocortex_align_federated_kg`, `exocortex_get_bridge_status`. Fatigue is session time plus tab hops, not dwell. Operator runbook: `docs/telemetry.md`.
 
 Eleven of those are live over the native bridge when the extension is connected; the rest stay ephemeral. Full list and fail-closed behaviour: README "Native browser bridge".
 
@@ -102,4 +102,6 @@ Env vars, native-host wrapper, and `GET_BRIDGE_HEALTH` vs
 | Projected `focus_entity` is the site, not the page title | `wireSafeUserState` runs before the projector on captured frames | `docs/projection.md`, `docs/native-bridge.md` |
 | Timeline search shows URLs, mobile slice does not | One `#search-input`, two contracts | `docs/sidepanel.md` |
 | "Neuroergonomic Recommendation" with Focus Shield off | Nudge banner is advisory `GET_TELEMETRY`, not the overlay | `docs/focus-shield.md`, `docs/sidepanel.md` |
+| Bridged telemetry still has an `activeFrame` | Snapshot tool minimizes the frame; it does not drop it. Use `exocortex_get_sanitized_telemetry_export` for metrics-only | `docs/telemetry.md` |
+| Unbridged telemetry shows fatigue 0 / no tab hops | CLI `stateObserver` is a different singleton; clocks live in the service worker | `docs/telemetry.md` |
 | Working memory **Resume** does nothing | Handler only honors `data-url` reopen buttons | `docs/sidepanel.md` |

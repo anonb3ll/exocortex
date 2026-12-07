@@ -149,7 +149,13 @@ Roll back: `EXOCORTEX_NATIVE_BRIDGE=0` and remove the host manifest.
 - **Eight data tools stay ephemeral** even with a live peer, including
   `exocortex_project_focus_anchor` and `exocortex_detect_drift`. List:
   README. Task-reference projection *is* live; operator split:
-  `docs/projection.md`.
+  `docs/projection.md`. Telemetry snapshot vs sanitized export:
+  `docs/telemetry.md`.
+- **Telemetry snapshot still has a frame.** `get_cognitive_load_telemetry`
+  minimizes `activeFrame`; it does not drop it. Metrics-only is
+  `get_sanitized_telemetry_export`. Both are bridge-backed, but the
+  clocks they report are the **service worker** observer, not the CLI
+  process.
 - **Protocol v4 is fail-closed.** Version skew is rejected, not
   degraded into a `live` payload of the wrong shape.
 - **Focus entities are minimized too.** For a captured page the

@@ -14,6 +14,7 @@ response, and the side-panel `#nudge-banner` from `GET_TELEMETRY`).
 Nudges are advisory messages at fatigue ≥ 75 (plus drift / tab-hop
 copy). The banner CTA has no click handler. Focus Shield is a gated
 overlay plus tab grouping, frequency-capped at 30 minutes.
+Fatigue formula and the two MCP export tools: `docs/telemetry.md`.
 Side-panel layout: `docs/sidepanel.md`.
 
 ## Architecture
