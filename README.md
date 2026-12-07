@@ -13,7 +13,7 @@ on-device: telemetry, embeddings, and classification never leave the browser.
 | **Sensor** | `src/content`, `src/background` | Consent-gated dwell tracking and Readability DOM parsing |
 | **Privacy guard** | `src/content/privacy.ts` | Zero-trust hostname blocklist — banking, password managers, `login`/`auth` hosts, and privileged schemes are never captured. Shared query gate on semantic/mobile recall (`docs/privacy-guard.md`) |
 | **Model engine** | `src/lib/models` | On-device MiniLM embeddings (WebGPU → WASM → labelled hash fallback) and cognitive-fatigue classification |
-| **Agents** | `src/lib/agents` | Cognitive checkpointing, drift detection, context restoration |
+| **Agents** | `src/lib/agents` | Cognitive checkpointing, drift detection, context restoration. Observer clocks and fatigue: `docs/telemetry.md` |
 | **Focus shield** | `src/lib/focus-shield` | Active intervention driven by fatigue state, with intervention caps |
 | **Federated KG** | `src/mcp/federated-kg-aligner.ts` | Aligns captured entities into the Obsidian vault's `Wiki/` layer, which stays human-authoritative |
 | **Surfaces** | `src/popup`, `src/sidepanel`, `src/offscreen` | "Where was I?" popup (opens the side panel on gesture), timeline + live semantic search (one box, two contracts) + librarian vault + capture-consent + mobile-slice + Focus Shield, offscreen embedder (`docs/sidepanel.md`, `docs/semantic-search.md`) |
@@ -354,14 +354,17 @@ The B* (real Chrome) layer is **opt-in** via `EXOCORTEX_BROWSER_TESTS=1` and
 always launches headless. A live desktop `DISPLAY` is not treated as a test
 display — otherwise Chrome steals focus on the operator session. CI
 (`.github/workflows/ci.yml`) sets the env var and wraps the suite in
-`xvfb-run -a`. Task #1235 added a Depot mapping of that same job
-(`.depot/workflows/ci.yml`, `runs-on: depot-ubuntu-latest`). A skipped
-B-layer is not evidence the extension loads.
+`xvfb-run -a`. That Actions `build` job is the merge gate. Task #1235 added a
+Depot mapping (`.depot/workflows/ci.yml`, `runs-on: depot-ubuntu-latest`); it
+is a hand-kept copy and does not run — and it is not a drop-in: it omits the
+secret-scan step and `persist-credentials: false`. A skipped B-layer is not
+evidence the extension loads.
 
-Neither of those two venues currently runs (billing and a minute cap), so CI
-runs on Google Cloud Build instead: `scripts/cloud-ci.sh <pr|branch|sha>`
-builds that exact commit, runs this same suite with the B* layer on, and posts
-the commit status `CI / build`. Setup, cost and recovery: `docs/ci.md`.
+If Actions is unavailable, `scripts/cloud-ci.sh <pr|branch|sha>` still builds
+that exact commit on Cloud Build, runs this same suite with the B* layer on,
+and posts the commit status `CI / build` (the merge gate no longer requires
+that status). Setup, cost, recovery, and the Actions vs fallback differences:
+`docs/ci.md`.
 
 `bun run test` is `bun test tests/`. Adversarial probes under `verify/`
 are not in that glob — run `bun test verify/adversarial-probes.test.ts`
@@ -388,6 +391,7 @@ directory to launch agents in.
 
 - `docs/projection.md` — contract-v1 focus-anchor / task-reference: wireSafe titles, ephemeral vs live tools, reserved kinds
 - `docs/ci.md` — GitHub Actions CI (Cloud Build fallback), identity/tree-name gates, pinned secret scan
+- `docs/telemetry.md` — observer clocks, fatigue formula, snapshot vs sanitized MCP export
 - `docs/public-export.md` — this public tree is a fresh-repository export; export scripts are not shipped here
 - `docs/capture-consent.md` — CWS opt-in gate, storage key, B* seeding, fail-closed pitfalls
 - `docs/sidepanel.md` — dual search contracts, Librarian Vault vs MCP `exocortex_search_semantic_vault`, nudge banner

@@ -54,6 +54,15 @@ Shipped after this 2026-08-21 note (do not treat the bullets below as open work)
 - Native bridge auto-starts (`0caf486`, task #660); `exocortex_get_bridge_status`.
 - 7-day retention prune + read-path filter (`de9beed`, task #661). See `docs/retention.md`.
 
+## Reconciliation note (2026-12-07)
+
+PR #7 named GitHub Actions as CI in `docs/ci.md` / `docs/public-export.md`,
+but `CONTRIBUTING.md` and README Development still said Actions does
+not run and Cloud Build is the job. Those contributor pages now match
+the Actions `build` check. Operator runbook for the two live telemetry
+tools (no previous home): `docs/telemetry.md`. Depot still does not
+run; its copy omits the secret-scan step.
+
 ## Reconciliation note (2026-11-16)
 
 Operator runbook for the shipped desktop poller / record tool that

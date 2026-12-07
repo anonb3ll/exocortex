@@ -12,6 +12,22 @@ everything shipped to `main` before this file existed, reconstructed from
 
 ## [Unreleased]
 
+### Added
+
+- Telemetry operator runbook (`docs/telemetry.md`): observer clocks
+  live in the service worker, not the MCP CLI process; snapshot vs
+  sanitized export; fatigue is session time plus tab hops (`activeDwellSeconds`
+  is unused); overlay at 80 vs nudge copy at 75.
+
+### Changed
+
+- Contributor CI docs now match the merge gate: GitHub Actions is CI,
+  Cloud Build is the fallback. `CONTRIBUTING.md` and README Development
+  still described the Cloud Build-only era after PR #7. `docs/ci.md`
+  lists the Actions steps and the install / identity / secret-scan
+  differences (`bun install` vs `--frozen-lockfile`, `--range` vs
+  `--file`, `git ls-files` vs `--dir`).
+
 ### Fixed
 
 - Stored dwell, capture time, site name and byline were all wrong: the

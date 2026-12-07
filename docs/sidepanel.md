@@ -123,7 +123,8 @@ shows `nudge` when `type !== "None"`:
 
 The CTA button is display-only — there is no click handler. Focus
 Shield still needs its own toggle, fatigue ≥ 80, and the 30-minute
-cap (`docs/focus-shield.md`).
+cap (`docs/focus-shield.md`). Formula and MCP export tools:
+`docs/telemetry.md`.
 
 ## Working memory and reopen
 
