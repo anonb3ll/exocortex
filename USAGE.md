@@ -27,7 +27,7 @@
 ### 3. Focus Shield & Cognitive Fatigue Monitoring
 - **On-Device Fatigue Index**: Session time plus recent tab hops (not a WASM classifier). Overlay fires at fatigue ≥ 80; defaults **off**. See `docs/focus-shield.md`.
 - **Focus Anchors**: Set explicit task anchors (`exocortex_set_focus_anchor`) to anchor your working state.
-- **Drift Detection**: `exocortex_detect_drift` is **not** live over the native bridge — it reads the MCP process's in-process database unless you populated that store in the same process.
+- **Drift Detection**: `exocortex_detect_drift` is **not** live over the native bridge — it reads the MCP process's in-process database unless you populated that store in the same process. Overlay / dwell nudges use a different hop count (`docs/context-restore.md`).
 
 ### 4. Federated Knowledge Graph (Obsidian Integration)
 - **Vault Synchronization**: `exocortex_align_federated_kg` writes Obsidian `Wiki/` notes from the **MCP process** Dexie (`semantic_vault` + `cognitive_frames`). It does not read Chrome capture or the side-panel Librarian Vault. Operator runbook: `docs/federated-kg.md`.
@@ -37,7 +37,7 @@
 Twenty tools registered in `src/mcp/server.ts` (`tests/mcp-tool-surface.test.ts` pins the set):
 
 - **Memory & Search**: `exocortex_search_memory`, `exocortex_open_memory`, `exocortex_semantic_search`, `exocortex_search_semantic_vault`, `exocortex_query_frames`
-- **Context & Checkpoints**: `exocortex_create_cognitive_checkpoint`, `exocortex_restore_context`, `exocortex_get_working_memory_stack`, `exocortex_get_focus_anchor`, `exocortex_set_focus_anchor`
+- **Context & Checkpoints**: `exocortex_restore_context` and `exocortex_get_working_memory_stack` (live, title-free), `exocortex_set_focus_anchor` (live stack write, no checkpoint), `exocortex_create_cognitive_checkpoint` (ephemeral). Overlay Restore is a different, full-fidelity caller. Operator runbook: `docs/context-restore.md`.
 - **Projection**: `exocortex_project_focus_anchor` (ephemeral), `exocortex_project_task_reference` (live over the bridge). Captured titles become the site label; operator runbook: `docs/projection.md`.
 - **Ingest**: `exocortex_record_frame`, `exocortex_record_desktop_frame`, `exocortex_summarize_page`
 - **Telemetry & ops**: `exocortex_get_cognitive_load_telemetry`, `exocortex_get_sanitized_telemetry_export`, `exocortex_detect_drift`, `exocortex_align_federated_kg`, `exocortex_get_bridge_status`
@@ -103,3 +103,6 @@ Env vars, native-host wrapper, and `GET_BRIDGE_HEALTH` vs
 | Timeline search shows URLs, mobile slice does not | One `#search-input`, two contracts | `docs/sidepanel.md` |
 | "Neuroergonomic Recommendation" with Focus Shield off | Nudge banner is advisory `GET_TELEMETRY`, not the overlay | `docs/focus-shield.md`, `docs/sidepanel.md` |
 | Working memory **Resume** does nothing | Handler only honors `data-url` reopen buttons | `docs/sidepanel.md` |
+| `exocortex_restore_context` is `null` after `create_cognitive_checkpoint` with the bridge up | Create is not in `BRIDGE_BACKED_TOOLS`; Chrome auto-checkpoints only on Deep Work → Distraction | `docs/context-restore.md` |
+| Overlay Restore shows titles; MCP restore shows the site | Local `GET_FOCUS_SHIELD_CONTEXT` is `wireSafe: false`; MCP is always title-free | `docs/context-restore.md`, `docs/focus-shield.md` |
+| `exocortex_detect_drift` is None while the overlay/nudge fired | MCP tool is ephemeral and uses `frames.length` as hops, not the observer | `docs/context-restore.md` |

@@ -60,7 +60,8 @@ focus_anchor record  (≤ 8 KiB)
 `KIND_FIELDS` also names `cognitive_frame`, `checkpoint`,
 `telemetry`, and `vault_proposal`. Those are **schema
 reservations**: no MCP projector, no bridge type. Do not call
-them APIs.
+them APIs. Live restore is `exocortex_restore_context`
+(`docs/context-restore.md`), not a `checkpoint` projection kind.
 
 Desktop poller / `exocortex_record_desktop_frame` write
 `db.frames` only. Projection reads `cognitive_frames`. Those

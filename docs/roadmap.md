@@ -54,6 +54,16 @@ Shipped after this 2026-08-21 note (do not treat the bullets below as open work)
 - Native bridge auto-starts (`0caf486`, task #660); `exocortex_get_bridge_status`.
 - 7-day retention prune + read-path filter (`de9beed`, task #661). See `docs/retention.md`.
 
+## Reconciliation note (2026-12-14)
+
+Operator runbook for the shipped checkpoint / stack / restore /
+drift split that still had no home: `docs/context-restore.md`.
+`docs/focus-shield.md` had Overlay Restore calling
+`handleRestoreContext()`; the local caller is
+`GET_FOCUS_SHIELD_CONTEXT` with `wireSafe: false`. PR #8 (draft)
+still covers the Actions contributor-page catch-up and
+`docs/telemetry.md` — this note does not recreate those.
+
 ## Reconciliation note (2026-11-16)
 
 Operator runbook for the shipped desktop poller / record tool that
