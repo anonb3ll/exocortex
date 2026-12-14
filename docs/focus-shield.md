@@ -100,7 +100,11 @@ fatigue does not carry over.
 - Injected only when `isUrlBlocked(location.href)` is false.
 - Closed shadow root; page JS cannot read the card. Restoration prompts
   are fetched with `GET_FOCUS_SHIELD_CONTEXT` →
-  `handleRestoreContext()` and rendered in the side panel.
+  `contextAnchorAgent.getContextRestorationKit(undefined, { wireSafe: false })`
+  and rendered in the side panel. That is the local caller: full titles
+  and tab URLs. Overlay Restore does **not** call `handleRestoreContext()`.
+  MCP `exocortex_restore_context` is the wire-safe path
+  (`docs/context-restore.md`).
 - **Restore context** opens the side panel for that tab and sends
   `FOCUS_SHIELD_CONTEXT_REFRESH` so an already-open panel refetches
   instead of showing stale text.
@@ -135,8 +139,9 @@ button does not pass `windowId`, so it restores every owned group.
 2. Browse a non-blocked tab for 5s so a dwell records a classification.
 3. Overlay appears only after fatigue ≥ 80 and the 30-minute cap allows
    it. Until then the toggle being on is the expected idle state.
-4. Restore reads the latest cognitive checkpoint; if none exists the
-   prompt is empty.
+4. Restore reads the latest cognitive checkpoint (full-fidelity);
+   if none exists the prompt is empty. Chrome only auto-writes a
+   checkpoint on Deep Work → Distraction (`docs/context-restore.md`).
 
 ## Pitfalls
 
@@ -155,7 +160,9 @@ button does not pass `windowId`, so it restores every owned group.
   before dwell handling (`focusShieldReady`).
 - **Do not confuse with MCP `exocortex_detect_drift`.** That tool is
   not bridge-backed; it reads the MCP process's empty database unless
-  you are looking at the in-extension nudge on the dwell response.
+  you seeded CLI `cognitive_frames` in-process. The overlay and the
+  dwell nudge use the service-worker hop list
+  (`docs/context-restore.md`).
 - **Side-panel nudge banner is not the overlay.** `#nudge-banner` can
   show a rest/drift recommendation while Focus Shield is still off.
   Overlay delivery still requires the toggle, fatigue ≥ 80, and the

@@ -137,8 +137,10 @@ Two views, on purpose. The panel is the full-fidelity one — this is the
 user's own machine, and the goal is shown as captured, page title included.
 Everything that leaves the process (`exocortex_get_working_memory_stack`,
 `exocortex_restore_context`) answers with the site label stored beside the
-goal at capture time instead; see `docs/native-bridge.md`. Do not "fix" the
-panel to match the wire.
+goal at capture time instead; see `docs/context-restore.md`. Overlay
+Restore is also local and full-fidelity (`GET_FOCUS_SHIELD_CONTEXT`).
+Do not "fix" the panel to match the wire. MCP
+`exocortex_create_cognitive_checkpoint` does not fill this list.
 
 ## Usage
 

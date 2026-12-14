@@ -12,6 +12,17 @@ everything shipped to `main` before this file existed, reconstructed from
 
 ## [Unreleased]
 
+### Added
+
+- Context-restore operator runbook (`docs/context-restore.md`):
+  `exocortex_restore_context` / `get_working_memory_stack` are live
+  and title-free; `create_cognitive_checkpoint` and
+  `exocortex_detect_drift` are ephemeral; Chrome auto-writes a
+  checkpoint only on Deep Work → Distraction; Overlay Restore is
+  `GET_FOCUS_SHIELD_CONTEXT` (`wireSafe: false`), not the MCP
+  handler. `docs/focus-shield.md` no longer says Overlay Restore
+  calls `handleRestoreContext()`.
+
 ### Fixed
 
 - Stored dwell, capture time, site name and byline were all wrong: the

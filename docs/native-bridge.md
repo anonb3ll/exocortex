@@ -147,9 +147,10 @@ Roll back: `EXOCORTEX_NATIVE_BRIDGE=0` and remove the host manifest.
   Chrome. Consent in the side panel does not fill the CLI DB.
   Desktop rows: `docs/desktop-ingest.md`.
 - **Eight data tools stay ephemeral** even with a live peer, including
-  `exocortex_project_focus_anchor` and `exocortex_detect_drift`. List:
-  README. Task-reference projection *is* live; operator split:
-  `docs/projection.md`.
+  `exocortex_project_focus_anchor`, `exocortex_create_cognitive_checkpoint`,
+  and `exocortex_detect_drift`. List: README. Task-reference projection
+  *is* live; operator split: `docs/projection.md`. Checkpoints vs
+  stack vs overlay Restore: `docs/context-restore.md`.
 - **Protocol v4 is fail-closed.** Version skew is rejected, not
   degraded into a `live` payload of the wrong shape.
 - **Focus entities are minimized too.** For a captured page the
@@ -174,11 +175,12 @@ Roll back: `EXOCORTEX_NATIVE_BRIDGE=0` and remove the host manifest.
   (`src/lib/title-provenance.ts`). `get_working_memory_stack` and
   `restore_context` answer with the site label recorded at capture
   instead of the goal string, and drop the tab titles and URLs from
-  the restored prompt. A row written before that flag existed is
-  treated as captured, not assumed safe — a missing flag must never
-  read as "safe". Chrome's AI classifier paraphrases a title rather
-  than copying it, which is why this is a stored flag and not another
-  string comparison.
+  the restored prompt. Overlay Restore (`GET_FOCUS_SHIELD_CONTEXT`)
+  is the local exception and keeps the full prompt. A row written
+  before that flag existed is treated as captured, not assumed safe —
+  a missing flag must never read as "safe". Operator split, auto-
+  checkpoint trigger, and `create_cognitive_checkpoint` being
+  ephemeral: `docs/context-restore.md`.
 - **Second Chrome wins.** A new native-messaging connection supersedes
   the previous peer and fails in-flight requests.
 - **Relay is size-capped.** Declared native frames larger than 64 KiB

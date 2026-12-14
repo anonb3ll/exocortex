@@ -13,7 +13,7 @@ on-device: telemetry, embeddings, and classification never leave the browser.
 | **Sensor** | `src/content`, `src/background` | Consent-gated dwell tracking and Readability DOM parsing |
 | **Privacy guard** | `src/content/privacy.ts` | Zero-trust hostname blocklist — banking, password managers, `login`/`auth` hosts, and privileged schemes are never captured. Shared query gate on semantic/mobile recall (`docs/privacy-guard.md`) |
 | **Model engine** | `src/lib/models` | On-device MiniLM embeddings (WebGPU → WASM → labelled hash fallback) and cognitive-fatigue classification |
-| **Agents** | `src/lib/agents` | Cognitive checkpointing, drift detection, context restoration |
+| **Agents** | `src/lib/agents` | Cognitive checkpointing, drift detection, context restoration (`docs/context-restore.md`) |
 | **Focus shield** | `src/lib/focus-shield` | Active intervention driven by fatigue state, with intervention caps |
 | **Federated KG** | `src/mcp/federated-kg-aligner.ts` | Aligns captured entities into the Obsidian vault's `Wiki/` layer, which stays human-authoritative |
 | **Surfaces** | `src/popup`, `src/sidepanel`, `src/offscreen` | "Where was I?" popup (opens the side panel on gesture), timeline + live semantic search (one box, two contracts) + librarian vault + capture-consent + mobile-slice + Focus Shield, offscreen embedder (`docs/sidepanel.md`, `docs/semantic-search.md`) |
@@ -45,6 +45,12 @@ the allowlisted, minimised record; the receiver must verify that the task exists
 is non-terminal before persisting it. That tool is live over the native bridge;
 `exocortex_project_focus_anchor` is not. Captured page titles are replaced with the
 site label before projection. Operator details: `docs/projection.md`.
+
+`exocortex_restore_context` and `exocortex_get_working_memory_stack` are live and
+title-free; `exocortex_create_cognitive_checkpoint` and `exocortex_detect_drift`
+are not. Chrome auto-writes a checkpoint only on Deep Work → Distraction.
+Overlay Restore is a different, full-fidelity caller. Operator details:
+`docs/context-restore.md`.
 
 `exocortex_get_bridge_status` reports CLI-side socket state (`mode`,
 `bridgeListening`, `peerConnected`, `socketPath`, `bridgeBackedTools`). It is
@@ -387,6 +393,7 @@ directory to launch agents in.
 ## Documentation
 
 - `docs/projection.md` — contract-v1 focus-anchor / task-reference: wireSafe titles, ephemeral vs live tools, reserved kinds
+- `docs/context-restore.md` — checkpoints vs working-memory stack, overlay Restore vs MCP restore, ephemeral create/detect_drift
 - `docs/ci.md` — GitHub Actions CI (Cloud Build fallback), identity/tree-name gates, pinned secret scan
 - `docs/public-export.md` — this public tree is a fresh-repository export; export scripts are not shipped here
 - `docs/capture-consent.md` — CWS opt-in gate, storage key, B* seeding, fail-closed pitfalls
