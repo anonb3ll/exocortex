@@ -45,7 +45,7 @@ describe("B4: live-browser bridge reliability", () => {
 
   afterAll(async () => {
     await browser?.close();
-  });
+  }, BROWSER_SETUP_TIMEOUT_MS);
 
   test.skipIf(!BROWSER_TESTS_ENABLED)("service worker boots without an installed native host", () => {
     expect(extensionId).not.toBe("");
