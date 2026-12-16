@@ -47,7 +47,7 @@ describe("B7: Side Panel Mobile Slice Human-Facing Projection (Task #462)", () =
 
   afterAll(async () => {
     if (browser) await browser.close();
-  });
+  }, BROWSER_SETUP_TIMEOUT_MS);
 
   test.skipIf(!BROWSER_TESTS_ENABLED)(
     "renders live focus glance, recall states, and preserves privacy fail-closed",

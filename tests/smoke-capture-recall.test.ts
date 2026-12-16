@@ -54,7 +54,7 @@ describe('B2: Exocortex Capture to MCP Recall Loop', () => {
   afterAll(async () => {
     if (browser) await browser.close();
     if (server) server.stop();
-  });
+  }, BROWSER_SETUP_TIMEOUT_MS);
 
   test.skipIf(!BROWSER_TESTS_ENABLED)('captures allowed page after dwell and retrieves via DB search path', async () => {
     // 1. Open the synthetic page

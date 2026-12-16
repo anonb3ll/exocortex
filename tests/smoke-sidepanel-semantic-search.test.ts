@@ -36,7 +36,7 @@ describe("Side Panel Semantic Search Smoke Test", () => {
 
   afterAll(async () => {
     if (browser) await browser.close();
-  });
+  }, BROWSER_SETUP_TIMEOUT_MS);
 
   test.skipIf(!BROWSER_TESTS_ENABLED)(
     "performs vector search and privacy shield in side panel",

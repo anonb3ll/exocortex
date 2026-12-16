@@ -31,7 +31,7 @@ describe('B1: Exocortex Smoke Test - Load Unpacked', () => {
     if (browser) {
       await browser.close();
     }
-  });
+  }, BROWSER_SETUP_TIMEOUT_MS);
 
   test.skipIf(!BROWSER_TESTS_ENABLED)('Extension loads without immediate runtime errors', async () => {
     const backgroundTarget = await waitForCondition(

@@ -54,7 +54,7 @@ describe('B3: Exocortex Privacy Guard Smoke Test', () => {
   afterAll(async () => {
     if (browser) await browser.close();
     if (server) server.stop();
-  });
+  }, BROWSER_SETUP_TIMEOUT_MS);
 
   const getDexieData = async () => {
     const targets = browser.targets();
