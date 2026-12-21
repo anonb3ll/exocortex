@@ -352,7 +352,8 @@ bun run dev                   # Vite dev server
 `package.json` `pretest` runs `bun run build`. `bun run test` therefore always
 has a fresh `dist/`. `bun test` (the bun builtin) skips that hook: on a fresh
 checkout the L1 manifest/artifact contract fails until you have built, which is
-the harness working, not a broken setup.
+the harness working, not a broken setup. Layer map, B\* timeouts, and
+pitfalls: `docs/test-harness.md`.
 
 The three tests that download MiniLM weights are **opt-in** via `EXOCORTEX_EMBEDDER_TESTS=1`. Without it they skip, so `bun run test` does not need huggingface.co. The assertions inside a test that runs are unchanged.
 
@@ -400,6 +401,7 @@ directory to launch agents in.
 - `docs/sidepanel.md` — dual search contracts, Librarian Vault vs MCP `exocortex_search_semantic_vault`, nudge banner
 - `docs/privacy-guard.md` — hostname blocklist, URL/DOM sanitization, shared query vs capture guards
 - `docs/semantic-search.md` — side-panel vs MCP recall, `matchKind`, query gate, embedder-outage banners
+- `docs/test-harness.md` — L1–L5 contracts, B\* Chrome opt-in, embedder skip, hook timeouts
 - `docs/verify.md` — opt-in adversarial / live-Chrome probes; not part of `bun run test`
 - `docs/native-bridge.md` — native-host wrapper, loaded extension ID, health APIs, env vars
 - `docs/desktop-ingest.md` — CLI window poller + `exocortex_record_desktop_frame`: `db.frames` only, not Chrome

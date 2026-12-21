@@ -60,7 +60,7 @@ not enough.
 | `EXOCORTEX_RETENTION_DAYS` | `7` | MCP Dexie only — not the Chrome profile |
 | `UA_VAULT_PATH` | `$HOME/vaults/main` | `exocortex_align_federated_kg` vault root (`docs/federated-kg.md`) |
 | `UA_VAULT_WRITE_DIRS` | `Wiki:00 - Inbox:Logs` | Colon-separated write allowlist; not a tool argument |
-| `EXOCORTEX_BROWSER_TESTS` | unset | Opt-in B* real Chrome; always headless |
+| `EXOCORTEX_BROWSER_TESTS` | unset | Opt-in B* real Chrome; always headless (`docs/test-harness.md`) |
 
 The gate is `!== "0"`, not `=== "1"`. Omitting the var is already on.
 

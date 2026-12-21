@@ -14,6 +14,11 @@ everything shipped to `main` before this file existed, reconstructed from
 
 ### Added
 
+- Test-harness operator runbook (`docs/test-harness.md`): L1–L5
+  contracts, B\* Chrome opt-in, MiniLM download skip, Bun hook
+  timeouts (task #2830), and preload cwd pitfalls. `verify/` stays
+  a separate page.
+
 - Context-restore operator runbook (`docs/context-restore.md`):
   `exocortex_restore_context` / `get_working_memory_stack` are live
   and title-free; `create_cognitive_checkpoint` and

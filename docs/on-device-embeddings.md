@@ -165,6 +165,7 @@ legs are labelled `NOT-REPRODUCED` in this environment on purpose.
   `EXOCORTEX_BROWSER_TESTS=1 xvfb-run -a bun run test`. The B* layer
   skips unless that env var is set; a live desktop `DISPLAY` is not
   enough (and must not launch headed Chrome on the operator session).
+  Layer map and hook timeouts: `docs/test-harness.md`.
 - **Cold start looks like a hung search.** The first `semantic_search`
   after worker start creates the offscreen document and downloads/loads
   MiniLM. The bridge allows 30s for that tool; others stay at 2s. The

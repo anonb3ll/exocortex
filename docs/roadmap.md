@@ -54,6 +54,14 @@ Shipped after this 2026-08-21 note (do not treat the bullets below as open work)
 - Native bridge auto-starts (`0caf486`, task #660); `exocortex_get_bridge_status`.
 - 7-day retention prune + read-path filter (`de9beed`, task #661). See `docs/retention.md`.
 
+## Reconciliation note (2026-12-21)
+
+Operator runbook for the shipped L1–L5 / B\* harness that still had
+no home in this public tree: `docs/test-harness.md`. Task #2830
+gave six B\* `afterAll` hooks an explicit Chrome-close deadline;
+two B\* files still use Bun's 5s default. Did not recreate the
+CI contributor-page catch-up or `docs/telemetry.md`.
+
 ## Reconciliation note (2026-12-14)
 
 Operator runbook for the shipped checkpoint / stack / restore /

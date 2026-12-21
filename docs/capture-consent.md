@@ -41,7 +41,7 @@ sides build and read them through that module.
 | Metadata | `src/content/page-metadata.ts` | Site name, author, content kind from `<meta>` / JSON-LD |
 | Toggle | `src/sidepanel/sidepanel.ts` / `.html` | Writes `exocortexCaptureConsent` |
 | Store | `chrome.storage.local` | Default `false`; no other writer in `src/` |
-| B* seed | `tests/fixtures/browser-launch.ts` | `seedCaptureConsent()` |
+| B* seed | `tests/fixtures/browser-launch.ts` | `seedCaptureConsent()` — required on every capture suite (`docs/test-harness.md`) |
 
 `executeDwellCapture()` does **not** re-check the flag. Consent is
 enforced when a timer is armed. Unit tests that call the capture

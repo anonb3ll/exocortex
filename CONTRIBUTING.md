@@ -25,7 +25,8 @@ Real Chrome tests are off unless you opt in. They are headless and need a displa
 EXOCORTEX_BROWSER_TESTS=1 xvfb-run -a bun run test
 ```
 
-A skipped browser test is not evidence the extension loads.
+A skipped browser test is not evidence the extension loads. Layer map,
+B\* hook timeouts, and preload pitfalls: `docs/test-harness.md`.
 
 ## CI
 
