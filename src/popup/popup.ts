@@ -1,4 +1,50 @@
-import { recallLatestContext } from "../lib/context-workflow";
+import { recallLatestContext, type RecalledContext } from "../lib/context-workflow";
+
+export type PopupContextCardInput = Pick<
+  RecalledContext,
+  "title" | "excerpt" | "capturedAt" | "dwellSeconds"
+> & {
+  resumeAction: {
+    url: string;
+    label: string;
+  };
+};
+
+export function sanitizeResumeUrl(rawUrl: string): string | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.href;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function renderContextCardHtml(context: PopupContextCardInput, now = Date.now()): string {
+  const timeAgo = formatTimeAgo(context.capturedAt, now);
+  const safeUrl = sanitizeResumeUrl(context.resumeAction.url);
+  const safeLabel = escapeHtml(context.resumeAction.label);
+  const resumeMarkup = safeUrl
+    ? `<a class="link" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener">${safeLabel} ↗</a>`
+    : `<span class="link" aria-disabled="true">${safeLabel}</span>`;
+
+  return `
+      <div class="card">
+        <div class="card-title">${escapeHtml(context.title)}</div>
+        <div class="card-meta">
+          <span>${timeAgo}</span> • <span>Dwell: ${context.dwellSeconds}s</span>
+        </div>
+        <div class="card-excerpt">${escapeHtml(context.excerpt)}</div>
+        <div style="margin-top: 10px;">
+          ${resumeMarkup}
+        </div>
+      </div>
+    `;
+}
 
 async function renderWhereWasI() {
   const container = document.getElementById("quick-context");
@@ -12,28 +58,15 @@ async function renderWhereWasI() {
       return;
     }
 
-    const timeAgo = formatTimeAgo(context.capturedAt);
-
-    container.innerHTML = `
-      <div class="card">
-        <div class="card-title">${escapeHtml(context.title)}</div>
-        <div class="card-meta">
-          <span>${timeAgo}</span> • <span>Dwell: ${context.dwellSeconds}s</span>
-        </div>
-        <div class="card-excerpt">${escapeHtml(context.excerpt)}</div>
-        <div style="margin-top: 10px;">
-          <a class="link" href="${escapeHtml(context.resumeAction.url)}" target="_blank" rel="noopener">${context.resumeAction.label} ↗</a>
-        </div>
-      </div>
-    `;
+    container.innerHTML = renderContextCardHtml(context);
   } catch (err) {
     console.error("[Exocortex Popup] Error loading context:", err);
     container.innerHTML = `<p class="empty-state">Failed to load recent context.</p>`;
   }
 }
 
-function formatTimeAgo(timestamp: number): string {
-  const diffMs = Date.now() - timestamp;
+function formatTimeAgo(timestamp: number, now = Date.now()): string {
+  const diffMs = now - timestamp;
   const diffSec = Math.floor(diffMs / 1000);
   if (diffSec < 60) return `${diffSec}s ago`;
   const diffMin = Math.floor(diffSec / 60);
@@ -44,7 +77,7 @@ function formatTimeAgo(timestamp: number): string {
   return `${diffDays}d ago`;
 }
 
-function escapeHtml(str: string): string {
+export function escapeHtml(str: string): string {
   return str
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -72,7 +105,9 @@ function setupSidePanelButton(): void {
   });
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-  renderWhereWasI();
-  setupSidePanelButton();
-});
+if (typeof document !== "undefined") {
+  document.addEventListener("DOMContentLoaded", () => {
+    renderWhereWasI();
+    setupSidePanelButton();
+  });
+}
