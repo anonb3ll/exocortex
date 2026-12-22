@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { NativeBridgeServer } from "../src/bridge/server";
 import { BROWSER_LAUNCH_ARGS, BROWSER_TESTS_ENABLED } from "./fixtures/browser-launch";
+import { BROWSER_SETUP_TIMEOUT_MS } from "./fixtures/wait-for";
 
 const extPath = path.resolve(import.meta.dir, "../dist");
 const hostScript = path.resolve(import.meta.dir, "../scripts/exocortex-native-host.ts");
@@ -90,7 +91,7 @@ describe("B5: live native-messaging bridge", () => {
     await browser?.close();
     await bridge?.close();
     if (profile) await rm(profile, { recursive: true, force: true });
-  });
+  }, BROWSER_SETUP_TIMEOUT_MS);
 
   test.skipIf(!enabled)("Chrome connects the extension to the MCP bridge", async () => {
     expect(bridge).toBeDefined();
