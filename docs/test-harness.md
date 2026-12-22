@@ -46,6 +46,7 @@ B\* files (`test.skipIf(!BROWSER_TESTS_ENABLED)` or `!enabled`):
 | File | Role |
 |---|---|
 | `tests/smoke-unpacked.test.ts` | Extension service worker starts |
+| `tests/smoke-embedding.test.ts` | A real MiniLM vector from the offscreen document; also needs `EXOCORTEX_EMBEDDER_TESTS=1` and network |
 | `tests/smoke-capture-recall.test.ts` | Consented dwell lands in Dexie |
 | `tests/smoke-privacy-guard.test.ts` | Blocked hosts are not captured |
 | `tests/smoke-sidepanel-semantic-search.test.ts` | Panel hybrid search + privacy shield |
@@ -65,7 +66,7 @@ suites must call `seedCaptureConsent()` (`docs/capture-consent.md`).
 | `bun run test` | `pretest` + `bun test tests/` | Rebuilds `dist/` first |
 | `bun test` | no `pretest` | Fresh checkout fails L1 until `bun run build` |
 | `EXOCORTEX_BROWSER_TESTS` | unset → skip | `"1"` runs B\*. Always headless. |
-| `EXOCORTEX_EMBEDDER_TESTS` | unset → skip 3 tests | Does not skip the rest of `webgpu-embedder.test.ts` |
+| `EXOCORTEX_EMBEDDER_TESTS` | unset → skip 3 tests (and the B\* embedding test) | Does not skip the rest of `webgpu-embedder.test.ts` |
 | Bun hook timeout | 5s | Too short for Chrome launch/close |
 | `BROWSER_SETUP_TIMEOUT_MS` | 60s | Poll budget for service-worker start (`tests/fixtures/wait-for.ts`) |
 | `BROWSER_SETUP_HOOK_TIMEOUT_MS` | 75s | Hook budget: poll + `puppeteer.launch()` |

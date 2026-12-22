@@ -135,7 +135,7 @@ semantics.
 `exocortex_search_memory` is **not** this path: it is substring ranking
 over `page_text` and does not run `isSearchQueryBlocked`.
 
-The live embedder is Transformers.js v3 (`@huggingface/transformers`), model
+The live embedder is Transformers.js v4 (`@huggingface/transformers`), model
 `Xenova/all-MiniLM-L6-v2` (384-d). In Chrome it tries WebGPU then WASM; under
 Bun/Node it uses CPU. A WebGPU rung that fails inference is demoted for the
 offscreen document's lifetime so later captures skip to WASM. Input is truncated
@@ -316,7 +316,7 @@ loaded extension does not read them.
 | `UA_VAULT_PATH` | `$HOME/vaults/main` | Vault root for `exocortex_align_federated_kg` |
 | `UA_VAULT_WRITE_DIRS` | `Wiki:00 - Inbox:Logs` | Colon-separated allowlist; PARA folders refused |
 | `EXOCORTEX_BROWSER_TESTS` | unset (B* skipped) | Opt-in real Chrome; always headless |
-| `EXOCORTEX_EMBEDDER_TESTS` | unset (3 skipped) | Opt-in CPU embedder tests that download the MiniLM weights |
+| `EXOCORTEX_EMBEDDER_TESTS` | unset (skipped) | Opt-in tests that download the MiniLM weights: three CPU tests, plus one browser test when `EXOCORTEX_BROWSER_TESTS=1` |
 
 Operator details: `docs/native-bridge.md`, `docs/retention.md`,
 `docs/federated-kg.md`.
@@ -407,7 +407,7 @@ directory to launch agents in.
 - `docs/desktop-ingest.md` — CLI window poller + `exocortex_record_desktop_frame`: `db.frames` only, not Chrome
 - `docs/federated-kg.md` — `exocortex_align_federated_kg`: CLI Dexie vs Chrome vault, write-dir allowlist, locked notes
 - `docs/built-in-ai.md` — Prompt API gate (`window.ai.languageModel`); dwell taxonomy is regex; MCP summarize truncates
-- `docs/on-device-embeddings.md` — live Transformers.js v3 embedder, device ladder, WebGPU demotion, capture clock, pitfalls
+- `docs/on-device-embeddings.md` — live Transformers.js v4 embedder, device ladder, WebGPU demotion, capture clock, pitfalls
 - `docs/exocortex-sdk-core-contract.md` — Python Core SDK (`uv run pytest`); hub adapter is flagged off
 - `examples/citetrail_consumer/README.md` — first external consumer proof over `InMemoryCore`
 - `docs/focus-shield.md` — opt-in overlay, fatigue threshold, tab parking, MV3 persistence
