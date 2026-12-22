@@ -2,6 +2,9 @@
 // Offscreen Document: Local Transformers.js v4 Embedding Engine & Visual Frame Processing
 // Spec Section 3.2 & Task #166
 import { db } from "../lib/db";
+// Imported from @huggingface/transformers' transitive onnxruntime-web dependency
+// rather than a separate direct pin so the bundled runtime never drifts from the
+// version Transformers.js expects.
 import ortMjsUrl from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url";
 import ortWasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url";
 import { embedWithFallback, useBundledOrtRuntime } from "../lib/models/webgpu-embedder";
