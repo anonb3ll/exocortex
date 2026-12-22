@@ -1,8 +1,8 @@
-// Transformers.js v3 embedding path shared by the live offscreen document and
+// Transformers.js v4 embedding path shared by the live offscreen document and
 // the benchmark harness. Browser runtimes use WebGPU when available and WASM
 // otherwise; Bun/Node uses the CPU provider supported by its runtime bundle.
 //
-// Finding worth recording: @huggingface/transformers v3 ships two different
+// Finding worth recording: @huggingface/transformers v4 ships two different
 // runtimes and they support different device sets. The browser bundle (used
 // by an extension offscreen document, backed by onnxruntime-web) accepts
 // "webgpu" and "wasm". The Node/Bun bundle actually loaded here in a non-
@@ -84,13 +84,40 @@ export function fallbackLadder(): EmbeddingBackend[] {
   return applyDemotions(runtimeLadder());
 }
 
+export interface OrtRuntimePaths {
+  mjs: string;
+  wasm: string;
+}
+
+let ortRuntimePaths: OrtRuntimePaths | undefined;
+
+/**
+ * Point ONNX Runtime at files shipped inside the extension. By default
+ * Transformers.js loads them from a CDN (or re-wraps them in a blob: URL),
+ * and the MV3 `script-src 'self'` CSP blocks both, which left every embedding
+ * on the hash fallback.
+ */
+export function useBundledOrtRuntime(paths: OrtRuntimePaths): void {
+  ortRuntimePaths = paths;
+}
+
 async function loadPipeline(backend: EmbeddingBackend): Promise<Pipeline> {
   let cached = pipelineCache.get(backend);
   if (cached) return cached;
 
   cached = (async () => {
+    // Fail before ONNX Runtime does: Transformers.js chains web session
+    // creation on one promise, so a rejected WebGPU session also rejects the
+    // WASM attempt that follows it.
+    if (backend === "webgpu" && !(await (navigator as any).gpu.requestAdapter())) {
+      throw new Error("no WebGPU adapter");
+    }
     const { pipeline, env } = await import("@huggingface/transformers");
     env.allowLocalModels = false;
+    if (ortRuntimePaths) {
+      env.useWasmCache = false;
+      env.backends.onnx.wasm!.wasmPaths = ortRuntimePaths;
+    }
     // The browser Cache API only exists in an actual browser/extension
     // context (offscreen document). This module also runs under Bun for
     // the benchmark harness and its tests, where `caches` is undefined.

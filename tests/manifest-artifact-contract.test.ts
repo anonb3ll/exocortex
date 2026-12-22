@@ -219,6 +219,16 @@ describe("manifest/artifact contract", () => {
     expect(csp).toContain("wasm-unsafe-eval");
   });
 
+  test("ONNX Runtime ships inside the extension", () => {
+    // The CSP allows scripts from 'self' only. A runtime left on its CDN default
+    // is blocked, and every embedding falls back to the hash vector.
+    const offscreen = readFileSync(join(DIST, "offscreen.js"), "utf8");
+    for (const file of ["ort-wasm-simd-threaded.asyncify.mjs", "ort-wasm-simd-threaded.asyncify.wasm"]) {
+      expect(existsSync(join(DIST, file))).toBe(true);
+      expect(offscreen).toContain(`/${file}`);
+    }
+  });
+
   test("the shipped manifest is the one under public/", () => {
     // A stale copy at the repo root used to declare permissions that the real,
     // shipped manifest lacked — so reading the obvious file showed a correct

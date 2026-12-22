@@ -253,6 +253,8 @@ export async function hybridVectorSearch(params: {
   const wDwell = 0.15;
 
   const retentionWindowMs = maxAgeDays * 24 * 60 * 60 * 1000;
+  const trimmedQuery = queryText?.trim() ?? "";
+  const queryLower = trimmedQuery.toLowerCase();
 
   for (const [frameId, frame] of candidateMap.entries()) {
     const vector = embeddingMap.get(frameId);
@@ -261,9 +263,17 @@ export async function hybridVectorSearch(params: {
     // embedding of the same width. Everything else is lexical, and says so.
     const isVectorMatch = Boolean(qVec && vector && qVec.length === vector.length);
     const cosine = isVectorMatch ? Math.max(0.0, cosineSimilarity(qVec!, vector!)) : null;
-    const lexical = isVectorMatch || !queryText
-      ? 0
-      : lexicalOverlap(queryText, lexicalHaystack(frame));
+    const haystack = isVectorMatch || !trimmedQuery ? "" : lexicalHaystack(frame);
+    const lexical = isVectorMatch || !trimmedQuery ? 0 : lexicalOverlap(queryText!, haystack);
+
+    // With a non-empty query, a non-vector candidate must have text evidence
+    // (phrase match or shared whole token, matching the no-vector branch).
+    // Otherwise recency + dwell alone would admit unrelated fallback rows once
+    // the query produces a real vector.
+    if (!isVectorMatch && trimmedQuery) {
+      const hasPhraseMatch = haystack.toLowerCase().includes(queryLower);
+      if (!hasPhraseMatch && lexical === 0) continue;
+    }
 
     const matchKind: MatchKind = isVectorMatch ? "vector" : "lexical";
     const sim = isVectorMatch ? cosine! : lexical;

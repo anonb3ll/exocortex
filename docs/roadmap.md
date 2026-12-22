@@ -15,7 +15,7 @@ tags: [roadmap, exocortex, chrome-extension, second-brain, mcp]
   - 20-tool bi-directional MCP Server Bridge (`src/mcp/`) running via native browser bridge / Bun stdio (count pinned by `tests/mcp-tool-surface.test.ts`; was 11 as of Phase 2.0, 16 as of 2026-08-07, 19 before `exocortex_get_bridge_status`).
 - **Phase 3.1 (On-Device AI & Local Vector Engine — SHIPPED 2026-07-25; embedder promoted 2026-08-21)**:
   - Chrome `window.ai` (Gemini Nano) zero-shot taxonomy classification and page summarization with `capabilities.available === 'readily'` guardrail.
-  - Offscreen Transformers.js v3 embedder (`@huggingface/transformers`, `Xenova/all-MiniLM-L6-v2`): WebGPU → WASM in Chrome, CPU under Bun/Node, labelled hash fallback last. See `docs/on-device-embeddings.md`.
+  - Offscreen Transformers.js v4 embedder (`@huggingface/transformers`, `Xenova/all-MiniLM-L6-v2`): WebGPU → WASM in Chrome, CPU under Bun/Node, labelled hash fallback last. See `docs/on-device-embeddings.md`.
   - Dexie.js v5 schema extension with Float32Array vector storage (`embeddings` table) and 7-day LRU retention.
   - Two-stage coarse-to-fine hybrid vector search ($N \le 200$ candidate filter + Float32 dot-product rescore).
   - Dynamic drift hysteresis (2-frame consecutive high-dwell gate $+ >15\text{s}$) and length-scaled sensitivity.

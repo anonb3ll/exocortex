@@ -162,6 +162,58 @@ describe("semantic search tells you how it matched", () => {
     }
   });
 
+  test("a real query vector does not admit unrelated fallback rows on recency and dwell", async () => {
+    // Once real query vectors flow, existing stores still hold fallback rows.
+    // Non-vector candidates must carry text evidence for a non-empty query;
+    // recency + dwell alone cannot admit unrelated history.
+    await Promise.all([db.frames.clear(), db.embeddings.clear()]);
+
+    const unrelatedId = await db.frames.add({
+      url: "https://example.test/unrelated",
+      title: "Quarterly tax filing",
+      summary: "Corporate accounting spreadsheets",
+      dwellTime: 600,
+      timestamp: Date.now(),
+    });
+    const lexicalHitId = await db.frames.add({
+      url: "https://example.test/tomatoes",
+      title: "Growing heirloom tomatoes",
+      summary: "Pruning and watering tips",
+      dwellTime: 30,
+      timestamp: Date.now() - 60_000,
+    });
+    const modelHitId = await db.frames.add({
+      url: "https://example.test/garden",
+      title: "Backyard botany notes",
+      summary: "Soil nutrients and sunlight",
+      dwellTime: 30,
+      timestamp: Date.now() - 120_000,
+    });
+
+    await db.embeddings.bulkPut([
+      { frameId: unrelatedId, vector: vec(0), dimension: DIM, createdAt: Date.now(), source: "fallback" },
+      { frameId: lexicalHitId, vector: vec(0), dimension: DIM, createdAt: Date.now(), source: "fallback" },
+      { frameId: modelHitId, vector: vec(0), dimension: DIM, createdAt: Date.now(), source: "model" },
+    ]);
+
+    const results = await hybridVectorSearch({
+      queryVector: vec(0),
+      queryText: "tomatoes",
+      limit: 10,
+    });
+
+    const ids = results.map((r) => r.frameId);
+    expect(ids).not.toContain(unrelatedId);
+    expect(ids).toContain(lexicalHitId);
+    expect(ids).toContain(modelHitId);
+    expect(results.find((r) => r.frameId === lexicalHitId)?.matchKind).toBe("lexical");
+    expect(results.find((r) => r.frameId === modelHitId)?.matchKind).toBe("vector");
+
+    // Empty query still lists recent rows regardless of text overlap.
+    const recent = await hybridVectorSearch({ queryVector: vec(0), queryText: "", limit: 10 });
+    expect(recent.map((r) => r.frameId)).toContain(unrelatedId);
+  });
+
   test("the unbridged MCP tool degrades to lexical, and says so", async () => {
     // handleSemanticSearch takes queryVector as a second argument precisely so an
     // MCP client cannot supply one; only the extension can embed a query.

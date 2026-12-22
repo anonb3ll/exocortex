@@ -1,19 +1,27 @@
-// Offscreen Document: Local Transformers.js v3 Embedding Engine & Visual Frame Processing
+/// <reference types="vite/client" />
+// Offscreen Document: Local Transformers.js v4 Embedding Engine & Visual Frame Processing
 // Spec Section 3.2 & Task #166
 import { db } from "../lib/db";
-import { embedWithFallback } from "../lib/models/webgpu-embedder";
+// Imported from @huggingface/transformers' transitive onnxruntime-web dependency
+// rather than a separate direct pin so the bundled runtime never drifts from the
+// version Transformers.js expects.
+import ortMjsUrl from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url";
+import ortWasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url";
+import { embedWithFallback, useBundledOrtRuntime } from "../lib/models/webgpu-embedder";
 import { computeFallbackVector } from "../lib/models/hash-fallback";
 import type { EmbeddingSource } from "../lib/db";
 import { extractOcrTextWithTimeout, shouldEmbedOcrText } from "./ocr";
 
-console.log("[Exocortex Offscreen] Transformers.js v3 embedding worker initialized.");
+useBundledOrtRuntime({ mjs: ortMjsUrl, wasm: ortWasmUrl });
+
+console.log("[Exocortex Offscreen] Transformers.js v4 embedding worker initialized.");
 
 async function getEmbedding(text: string): Promise<{ vector: number[]; source: EmbeddingSource }> {
   try {
     const result = await embedWithFallback(text);
     return { vector: result.vector, source: "model" };
   } catch (error) {
-    console.warn("[Exocortex Offscreen] Transformers.js v3 embedding failed, using fallback vector:", error);
+    console.warn("[Exocortex Offscreen] Transformers.js v4 embedding failed, using fallback vector:", error);
     return { vector: computeFallbackVector(text), source: "fallback" };
   }
 }

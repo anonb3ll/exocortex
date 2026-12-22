@@ -12,6 +12,11 @@ everything shipped to `main` before this file existed, reconstructed from
 
 ## [Unreleased]
 
+### Security
+
+- `@huggingface/transformers` 3 to 4.3.2 and `@mozilla/readability` 0.5 to
+  0.6, which clears the remaining `bun audit` advisories.
+
 ### Added
 
 - Test-harness operator runbook (`docs/test-harness.md`): L1–L5
@@ -30,6 +35,9 @@ everything shipped to `main` before this file existed, reconstructed from
 
 ### Fixed
 
+- On-device embeddings never ran in Chrome: the extension CSP blocked ONNX
+  Runtime's CDN load, so every vector was the hash fallback. The runtime now
+  ships in `dist/`, and a machine with no WebGPU adapter reaches WASM.
 - Stored dwell, capture time, site name and byline were all wrong: the
   tracker sent `dwellDurationMs` / `capturedAt` while the service worker
   read `dwellTime` / `timestamp` / `byline` / `siteName`, so every dwell

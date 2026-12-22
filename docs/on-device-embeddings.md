@@ -29,7 +29,7 @@ content script (consent + 5s dwell)
         ▼
 service worker  ──requestVectorEmbedding()──►  offscreen document
         │                                       embedWithFallback()
-        │                                       @huggingface/transformers v3
+        │                                       @huggingface/transformers v4
         ▼                                       Xenova/all-MiniLM-L6-v2
 Dexie: frames + embeddings (source: model|fallback)
         │
@@ -53,9 +53,26 @@ Manifest requirements (gated by `tests/manifest-artifact-contract.test.ts`):
 - CSP `script-src 'self' 'wasm-unsafe-eval'` — ONNX Runtime Wasm will
   not instantiate under MV3's default CSP.
 
+## ONNX Runtime files
+
+`script-src 'self'` also blocks scripts from a CDN or a `blob:` URL, which
+is where Transformers.js loads ONNX Runtime from by default.
+`src/offscreen/offscreen.ts` therefore imports
+`ort-wasm-simd-threaded.asyncify.{mjs,wasm}` from `onnxruntime-web` (Vite
+copies them into `dist/`, about 27 MB) and passes them to
+`useBundledOrtRuntime()`, which sets `env.backends.onnx.wasm.wasmPaths` and
+turns `env.useWasmCache` off. The model itself still comes from Hugging Face
+Hub. L1 gates the files; `tests/smoke-embedding.test.ts` checks a real
+vector (needs network: `EXOCORTEX_BROWSER_TESTS=1
+EXOCORTEX_EMBEDDER_TESTS=1`).
+
+Before v4 landed with this wiring, the CDN load was blocked and rows were
+stored as `source: "fallback"`. They stay excluded from vector ranking and
+are not re-embedded.
+
 ## Fallback ladder
 
-`fallbackLadder()` is runtime-dependent. Transformers.js v3 ships two
+`fallbackLadder()` is runtime-dependent. Transformers.js v4 ships two
 ONNX bundles with different device sets:
 
 | Runtime | How it is detected | Devices tried |
@@ -82,6 +99,13 @@ When every rung of that ladder fails, the offscreen worker stores
 `computeFallbackVector(text)` and tags `source: "fallback"`. Empty input
 never reaches the model: the worker returns a 384-d zero vector labelled
 `fallback`.
+
+Before loading a WebGPU pipeline the embedder asks `navigator.gpu` for an
+adapter. Transformers.js chains web session creation on one promise, so a
+rejected WebGPU session also rejects the WASM attempt after it; with no
+adapter, ONNX Runtime is never asked. A WebGPU session that fails *with* an
+adapter present can still poison WASM until the offscreen document is
+recreated.
 
 ## Provenance
 
@@ -191,5 +215,5 @@ legs are labelled `NOT-REPRODUCED` in this environment on purpose.
 - **Two concurrent `DWELL_RECORD`s** used to race `chrome.offscreen.createDocument`.
   Setup is now single-flight; a failure is not cached forever.
 - **`@xenova/transformers` is gone.** The live path is
-  `@huggingface/transformers` v3. Inbox specs and the original proof
+  `@huggingface/transformers` v4. Inbox specs and the original proof
   slice that still name Xenova v2 are historical.
