@@ -35,6 +35,12 @@ describe("embedding-backfill: buildFrameEmbeddingText", () => {
       )
     ).toBe("Rust ownership Richer excerpt Full body text");
     expect(buildFrameEmbeddingText({ title: "   ", summary: "" }, null)).toBe("");
+    // Placeholder "Untitled Page" (any case/whitespace) must be treated as empty text.
+    expect(buildFrameEmbeddingText({ title: "Untitled Page", summary: "Untitled Page" }, null)).toBe("");
+    expect(buildFrameEmbeddingText({ title: "  untitled page  ", summary: "UNTITLED PAGE" }, null)).toBe("");
+    expect(buildFrameEmbeddingText({ title: "Untitled Page", summary: "Real summary text" }, null)).toBe(
+      "Real summary text"
+    );
   });
 });
 
@@ -451,6 +457,78 @@ describe("embedding-backfill: reembedStaleFallbackRows", () => {
     expect(updated?.source).toBe("model");
     expect(updated?.createdAt).toBe(captureTime);
   });
+
+  test("ignores page_text from a different visit when parsedAt !== frame.timestamp", async () => {
+    const oldVisitTs = 1_750_000_000_000;
+    const newerVisitTs = oldVisitTs + 60_000;
+
+    const oldFrameId = await db.frames.add({
+      url: "https://example.test/changing-page",
+      title: "Original headline",
+      summary: "Original visit summary",
+      timestamp: oldVisitTs
+    });
+    await db.embeddings.add({
+      frameId: oldFrameId,
+      vector: unitFloat32(12),
+      dimension: DIM,
+      createdAt: oldVisitTs,
+      source: "fallback"
+    });
+
+    // Later visit to the same URL overwrote the single page_text row with unrelated content.
+    await db.page_text.put({
+      url: "https://example.test/changing-page",
+      title: "Completely different newer page",
+      excerpt: "Newer excerpt that did not exist on the first visit",
+      textContent: "Unrelated later article body",
+      length: 28,
+      parsedAt: newerVisitTs
+    });
+
+    const embeddedTexts: string[] = [];
+    const result = await reembedStaleFallbackRows({
+      now: () => newerVisitTs + 10_000,
+      embed: async (text) => {
+        embeddedTexts.push(text);
+        return { vector: unitVector(0), source: "model" };
+      }
+    });
+
+    expect(result.upgraded).toBe(1);
+    expect(embeddedTexts).toEqual(["Original headline Original visit summary"]);
+  });
+
+  test("skips frames whose only text is the 'Untitled Page' placeholder as skippedNoText", async () => {
+    const now = 1_750_000_000_000;
+    const frameId = await db.frames.add({
+      url: "https://example.test/blank",
+      title: "Untitled Page",
+      summary: "Untitled Page",
+      timestamp: now
+    });
+    const embId = await db.embeddings.add({
+      frameId,
+      vector: unitFloat32(9),
+      dimension: DIM,
+      createdAt: now,
+      source: "fallback"
+    });
+
+    let embedCalls = 0;
+    const result = await reembedStaleFallbackRows({
+      now: () => now + 5_000,
+      embed: async () => {
+        embedCalls += 1;
+        return { vector: unitVector(0), source: "model" };
+      }
+    });
+
+    expect(embedCalls).toBe(0);
+    expect(result.upgraded).toBe(0);
+    expect(result.skippedNoText).toBe(1);
+    expect((await db.embeddings.get(embId))?.source).toBe("fallback");
+  });
 });
 
 describe("embedding-backfill: scheduler lifecycle", () => {
@@ -534,6 +612,66 @@ describe("embedding-backfill: scheduler lifecycle", () => {
     const callsAfterClean = beforeRunCalls;
     expect(await scheduler.runNow()).toBeNull();
     expect(beforeRunCalls).toBe(callsAfterClean);
+
+    scheduler.stop();
+  });
+
+  test("does not mark knownClean when markDirty() is called while a backfill pass is in flight", async () => {
+    const baseTime = 1_750_000_000_000;
+    const frame1Id = await db.frames.add({
+      url: "https://example.test/first",
+      title: "First page",
+      summary: "First summary",
+      timestamp: baseTime
+    });
+    const emb1Id = await db.embeddings.add({
+      frameId: frame1Id,
+      vector: unitFloat32(1),
+      dimension: DIM,
+      createdAt: baseTime,
+      source: "fallback"
+    });
+
+    let emb2Id: number | undefined;
+    let calls = 0;
+    const scheduler = createStaleEmbeddingBackfillScheduler({
+      now: () => baseTime + 10_000,
+      continueDelayMs: 60_000,
+      yieldMs: 0,
+      embed: async (text) => {
+        calls += 1;
+        if (calls === 1) {
+          // Simulate a concurrent capture writing a new fallback row mid-pass.
+          const frame2Id = await db.frames.add({
+            url: "https://example.test/second",
+            title: "Second page",
+            summary: "Second summary",
+            timestamp: baseTime + 5_000
+          });
+          emb2Id = await db.embeddings.add({
+            frameId: frame2Id,
+            vector: unitFloat32(2),
+            dimension: DIM,
+            createdAt: baseTime + 5_000,
+            source: "fallback"
+          });
+          scheduler.markDirty();
+        }
+        return { vector: unitVector(text.includes("First") ? 0 : 1), source: "model" };
+      }
+    });
+
+    const pass1 = await scheduler.runNow();
+    expect(pass1?.upgraded).toBe(1);
+    expect((await db.embeddings.get(emb1Id))?.source).toBe("model");
+    // Must stay dirty because a new fallback row arrived while pass 1 was running.
+    expect(scheduler.isKnownClean()).toBe(false);
+
+    // Next pass immediately picks up the row written during pass 1 and then marks clean.
+    const pass2 = await scheduler.runNow();
+    expect(pass2?.upgraded).toBe(1);
+    expect((await db.embeddings.get(emb2Id!))?.source).toBe("model");
+    expect(scheduler.isKnownClean()).toBe(true);
 
     scheduler.stop();
   });

@@ -55,18 +55,23 @@ export interface ReembedStaleResult {
   hasMore: boolean;
 }
 
+function stripPlaceholderText(value: string | undefined | null): string {
+  const trimmed = (value ?? "").trim();
+  return trimmed.toLowerCase() === "untitled page" ? "" : trimmed;
+}
+
 export function buildFrameEmbeddingText(
   frame: Pick<FrameRecord, "title" | "summary">,
   pageText?: Pick<PageTextRecord, "excerpt" | "textContent"> | null
 ): string {
   const parts: string[] = [];
-  const title = (frame.title ?? "").trim();
+  const title = stripPlaceholderText(frame.title);
   if (title) parts.push(title);
 
-  const excerpt = (pageText?.excerpt ?? frame.summary ?? "").trim();
+  const excerpt = stripPlaceholderText(pageText?.excerpt ?? frame.summary);
   if (excerpt && excerpt !== title) parts.push(excerpt);
 
-  const body = (pageText?.textContent ?? "").trim();
+  const body = stripPlaceholderText(pageText?.textContent);
   if (body && body !== excerpt && body !== title) parts.push(body);
 
   return parts.join(" ").trim();
@@ -148,7 +153,11 @@ export async function reembedStaleFallbackRows(options: ReembedStaleOptions): Pr
       continue;
     }
 
-    const pageText = frame.url ? await database.page_text.where("url").equals(frame.url).first() : undefined;
+    // `page_text` stores only the latest visit per URL. Join it ONLY when its
+    // capture clock matches this frame so older frames are never embedded with
+    // text from a different visit to the same URL.
+    const rawPageText = frame.url ? await database.page_text.where("url").equals(frame.url).first() : undefined;
+    const pageText = rawPageText && rawPageText.parsedAt === frame.timestamp ? rawPageText : undefined;
     const text = buildFrameEmbeddingText(frame, pageText);
     if (!text) {
       scanned += 1;
@@ -290,6 +299,7 @@ export function createStaleEmbeddingBackfillScheduler(
   let timer: ReturnType<typeof setTimeout> | null = null;
   let cooldownUntil = 0;
   let knownClean = false;
+  let dirtyGeneration = 0;
 
   function clearPendingTimer(): void {
     if (timer !== null) {
@@ -319,6 +329,9 @@ export function createStaleEmbeddingBackfillScheduler(
 
     clearPendingTimer();
 
+    const startGeneration = dirtyGeneration;
+    let ranScan = false;
+
     inFlight = (async () => {
       try {
         if (deps.beforeRun) {
@@ -326,6 +339,7 @@ export function createStaleEmbeddingBackfillScheduler(
           if (!ok) return null;
         }
 
+        ranScan = true;
         const maxAgeDays = deps.maxAgeDays ? deps.maxAgeDays() : getRetentionMaxAgeDays();
         const hasStale = await hasStaleFallbackRows({
           maxAgeDays,
@@ -333,7 +347,9 @@ export function createStaleEmbeddingBackfillScheduler(
           database: deps.database
         });
         if (!hasStale) {
-          knownClean = true;
+          if (dirtyGeneration === startGeneration) {
+            knownClean = true;
+          }
           return null;
         }
 
@@ -348,7 +364,7 @@ export function createStaleEmbeddingBackfillScheduler(
 
         if (result.aborted) {
           cooldownUntil = now() + cooldownMs;
-        } else if (!result.hasMore) {
+        } else if (!result.hasMore && dirtyGeneration === startGeneration) {
           knownClean = true;
         }
         return result;
@@ -362,7 +378,11 @@ export function createStaleEmbeddingBackfillScheduler(
     })();
 
     const result = await inFlight;
-    if (result && !result.aborted && result.hasMore && result.upgraded > 0) {
+    if (
+      ranScan &&
+      (!result || !result.aborted) &&
+      ((result && result.hasMore && result.upgraded > 0) || dirtyGeneration !== startGeneration)
+    ) {
       schedule(continueDelayMs);
     }
     return result;
@@ -373,6 +393,7 @@ export function createStaleEmbeddingBackfillScheduler(
   }
 
   function markDirty(): void {
+    dirtyGeneration += 1;
     knownClean = false;
   }
 
