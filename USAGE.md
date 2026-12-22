@@ -89,8 +89,10 @@ Env vars, native-host wrapper, and `GET_BRIDGE_HEALTH` vs
 | MCP `source: "ephemeral"` on a read tool | Tool not in `BRIDGE_BACKED_TOOLS`, or `EXOCORTEX_NATIVE_BRIDGE=0` | README tool list; envelope `source` on `get_bridge_status` is always ephemeral |
 | Desktop poller frames missing from Chrome search | Poller writes CLI `db.frames` only; not bridge-backed | `docs/desktop-ingest.md` |
 | `exocortex_query_frames` empty after recording a desktop window | Tool reads `cognitive_frames`, not `db.frames` | `docs/desktop-ingest.md` |
-| `bun test` fails L1 manifest contract | `pretest` did not run | `bun run build` or `bun run test` |
+| `bun test` fails L1 manifest contract | `pretest` did not run | `bun run build` or `bun run test` (`docs/test-harness.md`) |
 | B* tests skipped | `EXOCORTEX_BROWSER_TESTS` unset | `EXOCORTEX_BROWSER_TESTS=1 xvfb-run -a bun run test` |
+| B* `afterAll` hook timeout after green assertions | Bun default hook timeout is 5s; Chrome close can exceed it | Pass `BROWSER_SETUP_TIMEOUT_MS` to `afterAll` (`docs/test-harness.md`) |
+| Dexie `MissingAPIError` from `bun test` | Ran outside the repo root so `tests/preload.ts` never loaded | `cd` to the repository root (`docs/test-harness.md`) |
 | Semantic hits all `matchKind: "lexical"` | No model embedding (Wasm/WebGPU failed or query embed fallback) | `docs/on-device-embeddings.md`, `docs/semantic-search.md` |
 | Side panel: Fail-Closed Privacy Shield | Query matched `isSearchQueryBlocked` (`chase.com`, `my password`, …) | `docs/privacy-guard.md` — keyword search is a different tool |
 | Side panel: "Semantic search unavailable — showing lexical matches" | Query embedder down; UI retried as labelled lexical | `docs/semantic-search.md` — MCP has no equivalent banner |

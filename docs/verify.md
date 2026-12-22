@@ -4,8 +4,8 @@ Opt-in adversarial and live-Chrome probes under `verify/`. They are
 **not** part of `bun run test` (`package.json` `"test"` is
 `bun test tests/`). A green default suite is not evidence these ran.
 
-Independent of the shipped L1–L5 / B* harness. They must not weaken
-those suites to pass.
+Independent of the shipped L1–L5 / B* harness
+(`docs/test-harness.md`). They must not weaken those suites to pass.
 
 ## Intent
 
