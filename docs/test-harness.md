@@ -124,13 +124,10 @@ Without it the tracker never arms a timer.
 - **A skipped B-layer is not a pass.** `test.skipIf` is silent
   success in the summary. `EXOCORTEX_BROWSER_TESTS=1 xvfb-run -a bun run test`
   is the form that actually loads `dist/` in Chrome.
-- **Bun's 5s hook default kills Chrome teardown.** Task #2830 gave
-  `afterAll(..., BROWSER_SETUP_TIMEOUT_MS)` to the five `smoke-*.test.ts`
-  files and `tests/live-browser-bridge.test.ts`. Copy that. As of
-  that change, `tests/focus-shield-overlay.test.ts` and
-  `tests/live-native-bridge.test.ts` still close Chrome in an untimed
-  `afterAll` (Bun default 5s). A slow `browser.close()` there fails
-  the hook after the assertions already passed.
+- **Bun's 5s hook default kills Chrome teardown.** All eight B\*
+  browser test files pass `afterAll(..., BROWSER_SETUP_TIMEOUT_MS)` so a
+  slow `browser.close()` does not fail the hook after the assertions
+  already passed. Copy that in any new B\* file.
 - **Hook timeout must exceed the poll budget.**
   `BROWSER_SETUP_HOOK_TIMEOUT_MS` is 75s because `puppeteer.launch()`
   runs *before* `waitForCondition`'s 60s clock. A `beforeAll` timed

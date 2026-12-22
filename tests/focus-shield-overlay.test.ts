@@ -36,7 +36,7 @@ describe("B6: Focus Shield overlay", () => {
     await page?.close();
     await browser?.close();
     server?.stop();
-  });
+  }, BROWSER_SETUP_TIMEOUT_MS);
 
   test.skipIf(!BROWSER_TESTS_ENABLED)("shows and dismisses the user-facing overlay", async () => {
     page = await browser!.newPage();
