@@ -1,5 +1,5 @@
 // Service Worker (Background) for Project Exocortex
-import { db, pruneOldData, getRetentionCutoff, type CognitiveStateFrame, type EmbeddingSource } from "../lib/db";
+import { db, pruneOldData, getRetentionCutoff, type CognitiveStateFrame } from "../lib/db";
 import { DWELL_RECORD, DWELL_UPDATE, readDwellRecordPayload, readDwellUpdatePayload } from "../lib/dwell-message";
 import {
   applyVisitDwell,
@@ -45,6 +45,17 @@ import {
 } from "../lib/focus-shield/runtime";
 import { searchBrowserMemory, parseMemoryHandle } from "../lib/browser-memory-search";
 import { startNativeBridgeClient, type BridgeHandlers, type BridgePort } from "./native-bridge-client";
+import {
+  createOffscreenEmbedderClient,
+  type EmbeddingResult,
+  type OffscreenApi,
+  type OffscreenGenerateResponse
+} from "./offscreen-embedder-client";
+import {
+  createStaleEmbeddingBackfillScheduler,
+  DEFAULT_BACKFILL_CONTINUE_DELAY_MS,
+  DEFAULT_BACKFILL_STARTUP_DELAY_MS
+} from "../lib/models/embedding-backfill";
 import {
   handleGetCognitiveLoadTelemetry,
   handleGetFocusAnchor,
@@ -410,44 +421,29 @@ const nativeBridgeClient = startNativeBridgeClient({
   readLastError: () => chrome.runtime.lastError?.message ?? null,
 });
 
-/**
- * Single-flight latch around offscreen document creation.
- *
- * `hasDocument()` + `createDocument()` is a check-then-act, and two concurrent
- * DWELL_RECORDs both pass the check and the second throws "Only a single offscreen
- * document may be created". That throw used to be swallowed into an empty embedding,
- * so the race presented as silently missing vectors rather than an error.
- */
-let offscreenSetupPromise: Promise<void> | null = null;
+export type { EmbeddingResult };
 
-async function setupOffscreenDocument(): Promise<void> {
-  if (!chrome.offscreen) {
-    // Requires the "offscreen" permission in the shipped manifest. Without it this
-    // API is undefined and the whole embedding pipeline is dead — loudly, now.
-    throw new Error("chrome.offscreen unavailable — the 'offscreen' permission is missing from the manifest");
+const offscreenEmbedderClient = createOffscreenEmbedderClient({
+  getOffscreen: () => chrome.offscreen as unknown as OffscreenApi | undefined,
+  sessionStorage: typeof chrome !== "undefined" && chrome.storage?.session ? chrome.storage.session : null,
+  sendGenerateEmbedding: ({ text, skipWebGpu }) =>
+    new Promise<OffscreenGenerateResponse | null>((resolve) => {
+      chrome.runtime.sendMessage(
+        { type: "GENERATE_EMBEDDING", payload: skipWebGpu ? { text, skipWebGpu: true } : { text } },
+        (response) => {
+          if (chrome.runtime.lastError || !response) {
+            resolve(null);
+          } else {
+            resolve(response as OffscreenGenerateResponse);
+          }
+        }
+      );
+    }),
+  onModelEmbeddingSuccess: () => {
+    staleEmbeddingBackfill.notifyEmbedderHealthy();
+    staleEmbeddingBackfill.schedule(DEFAULT_BACKFILL_CONTINUE_DELAY_MS);
   }
-  if (!offscreenSetupPromise) {
-    offscreenSetupPromise = (async () => {
-      if (!(await chrome.offscreen.hasDocument())) {
-        await chrome.offscreen.createDocument({
-          url: "src/offscreen/offscreen.html",
-          reasons: [chrome.offscreen.Reason.WORKERS || chrome.offscreen.Reason.BLOBS],
-          justification: "Compute 384-dimensional vector embeddings for local cognitive state search"
-        });
-      }
-    })().catch((err) => {
-      // Let the next caller retry rather than caching the failure forever.
-      offscreenSetupPromise = null;
-      throw err;
-    });
-  }
-  return offscreenSetupPromise;
-}
-
-export interface EmbeddingResult {
-  vector: number[];
-  source: EmbeddingSource;
-}
+});
 
 /**
  * Returns the embedding *and how it was produced*. An empty vector is reported as
@@ -455,25 +451,16 @@ export interface EmbeddingResult {
  * vector is fit for their purpose.
  */
 async function requestVectorEmbedding(text: string): Promise<EmbeddingResult> {
-  try {
-    await setupOffscreenDocument();
-    return await new Promise<EmbeddingResult>((resolve) => {
-      chrome.runtime.sendMessage({ type: "GENERATE_EMBEDDING", payload: { text } }, (response) => {
-        if (chrome.runtime.lastError || !response || response.status !== "success") {
-          resolve({ vector: [], source: "fallback" });
-        } else {
-          resolve({
-            vector: response.vector || [],
-            source: response.source === "model" ? "model" : "fallback"
-          });
-        }
-      });
-    });
-  } catch (err) {
-    console.warn("[Exocortex] Embedding unavailable:", err);
-    return { vector: [], source: "fallback" };
-  }
+  return offscreenEmbedderClient.requestVectorEmbedding(text);
 }
+
+const staleEmbeddingBackfill = createStaleEmbeddingBackfillScheduler({
+  embed: (text) => requestVectorEmbedding(text),
+  beforeRun: async () => {
+    const { loaded } = await loadRetentionSetting(chrome.storage.local);
+    return loaded;
+  }
+});
 
 /**
  * Prunes with the user's stored retention window, never the built-in default.
@@ -482,23 +469,34 @@ async function requestVectorEmbedding(text: string): Promise<EmbeddingResult> {
  * cannot be read the prune is skipped: pruning on the 7-day default after a
  * storage error would delete months of history from someone who chose a year.
  */
-async function pruneWithStoredRetention(): Promise<void> {
+async function pruneWithStoredRetention(): Promise<boolean> {
   const { loaded } = await loadRetentionSetting(chrome.storage.local);
   if (!loaded) {
     console.warn("[Exocortex] Retention setting unreadable; skipping prune.");
-    return;
+    return false;
   }
   await pruneOldData();
+  return true;
 }
 
-// On installed or started, prune data older than configured retention window
+// On installed or started, prune data older than configured retention window,
+// then schedule a bounded, non-blocking backfill pass for any stale fallback rows.
 chrome.runtime.onInstalled.addListener(() => {
   console.log("[Exocortex] Extension installed. Running initial LRU pruning...");
-  pruneWithStoredRetention().catch((err) => console.error("[Exocortex] Prune error:", err));
+  staleEmbeddingBackfill.markDirty();
+  pruneWithStoredRetention()
+    .then((loaded) => {
+      if (loaded) staleEmbeddingBackfill.schedule(DEFAULT_BACKFILL_STARTUP_DELAY_MS);
+    })
+    .catch((err) => console.error("[Exocortex] Prune error:", err));
 });
 
 // Run pruning on startup
-pruneWithStoredRetention().catch((err) => console.error("[Exocortex] Startup prune error:", err));
+pruneWithStoredRetention()
+  .then((loaded) => {
+    if (loaded) staleEmbeddingBackfill.schedule(DEFAULT_BACKFILL_STARTUP_DELAY_MS);
+  })
+  .catch((err) => console.error("[Exocortex] Startup prune error:", err));
 
 // Message Listener for Dwell Records from Content Scripts & Popup Requests
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -665,6 +663,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
               createdAt: capturedAt,
               source: embedding.source
             });
+            if (embedding.source !== "model") {
+              staleEmbeddingBackfill.markDirty();
+            }
           }
         } catch (e) {
           console.warn("[Exocortex] Failed writing to Phase 3.1 frames/embeddings:", e);

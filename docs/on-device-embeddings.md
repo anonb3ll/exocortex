@@ -67,8 +67,11 @@ vector (needs network: `EXOCORTEX_BROWSER_TESTS=1
 EXOCORTEX_EMBEDDER_TESTS=1`).
 
 Before v4 landed with this wiring, the CDN load was blocked and rows were
-stored as `source: "fallback"`. They stay excluded from vector ranking and
-are not re-embedded.
+stored as `source: "fallback"`. Those rows stay excluded from vector ranking
+until upgraded by the bounded background backfill (`src/lib/models/embedding-backfill.ts`),
+which re-embeds `source !== "model"` rows sequentially in small batches once
+the real model is healthy, never overwrites a fallback row with another
+fallback vector, and respects retention and privacy rules.
 
 ## Fallback ladder
 
@@ -100,12 +103,17 @@ When every rung of that ladder fails, the offscreen worker stores
 never reaches the model: the worker returns a 384-d zero vector labelled
 `fallback`.
 
-Before loading a WebGPU pipeline the embedder asks `navigator.gpu` for an
-adapter. Transformers.js chains web session creation on one promise, so a
-rejected WebGPU session also rejects the WASM attempt after it; with no
-adapter, ONNX Runtime is never asked. A WebGPU session that fails *with* an
-adapter present can still poison WASM until the offscreen document is
-recreated.
+Before loading a WebGPU pipeline the embedder probes `navigator.gpu` for
+both an adapter and a device (`probeWebGpuDevice()`, destroying the probe
+device immediately). Transformers.js chains web session creation on one
+promise (`webInitChain`), so a rejected WebGPU session also rejects the WASM
+attempt after it; failing pre-flight avoids touching `webInitChain` at all.
+If WebGPU still fails inside Transformers.js after pre-flight passes and
+subsequent WASM fails in the same realm, the offscreen worker sets
+`needsRealmReset: true` and `src/background/offscreen-embedder-client.ts`
+closes and recreates the offscreen document at most once with
+`?skipWebGpu=1` (also remembered in `chrome.storage.session`), so WASM runs
+in a clean realm without entering a restart loop.
 
 ## Provenance
 

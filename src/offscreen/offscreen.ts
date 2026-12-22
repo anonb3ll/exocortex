@@ -7,22 +7,39 @@ import { db } from "../lib/db";
 // version Transformers.js expects.
 import ortMjsUrl from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url";
 import ortWasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url";
-import { embedWithFallback, useBundledOrtRuntime } from "../lib/models/webgpu-embedder";
+import {
+  demoteBackend,
+  embedWithFallback,
+  isEmbedderRealmPoisoned,
+  useBundledOrtRuntime
+} from "../lib/models/webgpu-embedder";
 import { computeFallbackVector } from "../lib/models/hash-fallback";
 import type { EmbeddingSource } from "../lib/db";
 import { extractOcrTextWithTimeout, shouldEmbedOcrText } from "./ocr";
 
 useBundledOrtRuntime({ mjs: ortMjsUrl, wasm: ortWasmUrl });
 
+if (typeof location !== "undefined" && new URLSearchParams(location.search).get("skipWebGpu") === "1") {
+  demoteBackend("webgpu");
+}
+
 console.log("[Exocortex Offscreen] Transformers.js v4 embedding worker initialized.");
 
-async function getEmbedding(text: string): Promise<{ vector: number[]; source: EmbeddingSource }> {
+async function getEmbedding(text: string): Promise<{
+  vector: number[];
+  source: EmbeddingSource;
+  needsRealmReset?: boolean;
+}> {
   try {
     const result = await embedWithFallback(text);
     return { vector: result.vector, source: "model" };
   } catch (error) {
     console.warn("[Exocortex Offscreen] Transformers.js v4 embedding failed, using fallback vector:", error);
-    return { vector: computeFallbackVector(text), source: "fallback" };
+    return {
+      vector: computeFallbackVector(text),
+      source: "fallback",
+      needsRealmReset: isEmbedderRealmPoisoned()
+    };
   }
 }
 
@@ -62,6 +79,9 @@ async function processCanvasDownsample(dataUrl: string): Promise<{ blob: Blob | 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message.type === "GENERATE_EMBEDDING" && message.payload) {
     const cleanedText = (message.payload.text || "").trim();
+    if (message.payload.skipWebGpu === true) {
+      demoteBackend("webgpu");
+    }
 
     (async () => {
       try {
@@ -72,9 +92,15 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           return;
         }
 
-        const { vector, source } = await getEmbedding(cleanedText);
+        const { vector, source, needsRealmReset } = await getEmbedding(cleanedText);
 
-        sendResponse({ status: "success", vector, dimension: 384, source });
+        sendResponse({
+          status: "success",
+          vector,
+          dimension: 384,
+          source,
+          ...(needsRealmReset ? { needsRealmReset: true } : {})
+        });
       } catch (err) {
         console.error("[Exocortex Offscreen] Embedding error:", err);
         sendResponse({ status: "error", error: String(err) });

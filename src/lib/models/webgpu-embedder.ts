@@ -48,9 +48,14 @@ export function runtimeLadder(): EmbeddingBackend[] {
   return ["cpu"];
 }
 
-type Pipeline = (text: string, opts: { pooling: string; normalize: boolean }) => Promise<{ data: Float32Array; dispose?: () => void }>;
+export type EmbeddingPipeline = (
+  text: string,
+  opts: { pooling: string; normalize: boolean }
+) => Promise<{ data: Float32Array; dispose?: () => void }>;
 
-const pipelineCache = new Map<EmbeddingBackend, Promise<Pipeline>>();
+export type PipelineLoader = (backend: EmbeddingBackend) => Promise<EmbeddingPipeline>;
+
+const pipelineCache = new Map<EmbeddingBackend, Promise<EmbeddingPipeline>>();
 
 /**
  * Backends that failed after a usable lower rung remained. Remembered for the
@@ -58,6 +63,26 @@ const pipelineCache = new Map<EmbeddingBackend, Promise<Pipeline>>();
  * does not burn the full embed timeout on every subsequent capture.
  */
 const demotedBackends = new Set<EmbeddingBackend>();
+
+/**
+ * True when a WebGPU failure inside Transformers.js (after pre-flight passed)
+ * was followed by a WASM failure in the same browser-like JS realm.
+ *
+ * Transformers.js v4 chains web session creation (`webInitChain = webInitChain.then(load)`)
+ * and inference (`webInferenceChain = webInferenceChain.then(run)`) without a rejection
+ * handler, so once a WebGPU session rejects inside that chain every subsequent WASM call
+ * in the same realm rejects with the same error. Callers (the offscreen worker + service
+ * worker) use this flag to recreate the offscreen document once with WebGPU skipped.
+ */
+let realmPoisoned = false;
+let customPipelineLoader: PipelineLoader | null = null;
+
+class WebGpuPreflightError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "WebGpuPreflightError";
+  }
+}
 
 export function demoteBackend(backend: EmbeddingBackend): void {
   demotedBackends.add(backend);
@@ -67,10 +92,51 @@ export function isBackendDemoted(backend: EmbeddingBackend): boolean {
   return demotedBackends.has(backend);
 }
 
-/** Test/harness helper — clears demotions and the pipeline cache. */
+export function isEmbedderRealmPoisoned(): boolean {
+  return realmPoisoned;
+}
+
+/** Test/harness helper — injects a mock pipeline loader without touching production paths. */
+export function setPipelineLoaderForTests(loader: PipelineLoader | null): void {
+  customPipelineLoader = loader;
+  pipelineCache.clear();
+}
+
+/** Test/harness helper — clears demotions, poison state, loader overrides, and the pipeline cache. */
 export function resetEmbedderRuntimeState(): void {
   demotedBackends.clear();
   pipelineCache.clear();
+  realmPoisoned = false;
+  customPipelineLoader = null;
+}
+
+/**
+ * Probes WebGPU adapter + device creation before entering Transformers.js.
+ *
+ * Checking only `requestAdapter()` is not enough: on blocklisted/headless GPUs
+ * an adapter can be returned whose `requestDevice()` rejects or returns null.
+ * Failing here avoids ever entering Transformers.js's `webInitChain`, keeping
+ * the WASM fallback clean in the same realm.
+ */
+export async function probeWebGpuDevice(): Promise<boolean> {
+  if (!isWebGpuAvailable()) return false;
+  const gpu = (navigator as any).gpu;
+  if (typeof gpu?.requestAdapter !== "function") return false;
+  let device: { destroy?: () => void } | null | undefined;
+  try {
+    const adapter = await gpu.requestAdapter();
+    if (!adapter || typeof adapter.requestDevice !== "function") return false;
+    device = await adapter.requestDevice();
+    return Boolean(device);
+  } catch {
+    return false;
+  } finally {
+    try {
+      device?.destroy?.();
+    } catch {
+      // Ignore cleanup errors on a failed or already-lost probe device.
+    }
+  }
 }
 
 /** Drop demoted backends; if that would empty the ladder, keep the original floor. */
@@ -101,29 +167,36 @@ export function useBundledOrtRuntime(paths: OrtRuntimePaths): void {
   ortRuntimePaths = paths;
 }
 
-async function loadPipeline(backend: EmbeddingBackend): Promise<Pipeline> {
+async function defaultPipelineLoader(backend: EmbeddingBackend): Promise<EmbeddingPipeline> {
+  const { pipeline, env } = await import("@huggingface/transformers");
+  env.allowLocalModels = false;
+  if (ortRuntimePaths) {
+    env.useWasmCache = false;
+    env.backends.onnx.wasm!.wasmPaths = ortRuntimePaths;
+  }
+  // The browser Cache API only exists in an actual browser/extension
+  // context (offscreen document). This module also runs under Bun for
+  // the benchmark harness and its tests, where `caches` is undefined.
+  env.useBrowserCache = typeof caches !== "undefined";
+  const extractor = await pipeline("feature-extraction", MODEL_ID, { device: backend });
+  return extractor as unknown as EmbeddingPipeline;
+}
+
+async function loadPipeline(backend: EmbeddingBackend): Promise<EmbeddingPipeline> {
   let cached = pipelineCache.get(backend);
   if (cached) return cached;
 
   cached = (async () => {
     // Fail before ONNX Runtime does: Transformers.js chains web session
-    // creation on one promise, so a rejected WebGPU session also rejects the
-    // WASM attempt that follows it.
-    if (backend === "webgpu" && !(await (navigator as any).gpu.requestAdapter())) {
-      throw new Error("no WebGPU adapter");
+    // creation on one promise (`webInitChain`), so a rejected WebGPU session
+    // also rejects the WASM attempt that follows it. Probe both adapter and
+    // device creation (releasing the probe device immediately) before entering
+    // Transformers.js.
+    if (backend === "webgpu" && !(await probeWebGpuDevice())) {
+      throw new WebGpuPreflightError("no WebGPU adapter/device");
     }
-    const { pipeline, env } = await import("@huggingface/transformers");
-    env.allowLocalModels = false;
-    if (ortRuntimePaths) {
-      env.useWasmCache = false;
-      env.backends.onnx.wasm!.wasmPaths = ortRuntimePaths;
-    }
-    // The browser Cache API only exists in an actual browser/extension
-    // context (offscreen document). This module also runs under Bun for
-    // the benchmark harness and its tests, where `caches` is undefined.
-    env.useBrowserCache = typeof caches !== "undefined";
-    const extractor = await pipeline("feature-extraction", MODEL_ID, { device: backend });
-    return extractor as unknown as Pipeline;
+    const loader = customPipelineLoader ?? defaultPipelineLoader;
+    return loader(backend);
   })();
 
   // Don't let a transient failure (e.g. a flaky model download) permanently
@@ -190,14 +263,26 @@ export async function embedWithFallback(text: string): Promise<EmbedResult> {
 
   const ladder = fallbackLadder();
   let lastErr: unknown;
+  let webgpuEnteredTransformersAndFailed = false;
   for (let i = 0; i < ladder.length; i++) {
     const backend = ladder[i];
     try {
       return await embedWithBackend(bounded, backend);
     } catch (err) {
       lastErr = err;
+      if (backend === "webgpu" && !(err instanceof WebGpuPreflightError)) {
+        webgpuEnteredTransformersAndFailed = true;
+      }
       const isLastRung = i === ladder.length - 1;
-      if (isLastRung) throw err;
+      if (isLastRung) {
+        if (backend === "wasm" && webgpuEnteredTransformersAndFailed && isBrowserLikeRuntime()) {
+          // A WebGPU failure inside Transformers.js can reject its module-private
+          // `webInitChain` / `webInferenceChain` with no rejection handler, which
+          // poisons the subsequent WASM attempt in this JS realm.
+          realmPoisoned = true;
+        }
+        throw err;
+      }
       // A constructed pipeline can still fail inference repeatedly (device loss,
       // timeouts). Demote so later requests skip straight to the next rung.
       demoteBackend(backend);
