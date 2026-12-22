@@ -23,8 +23,8 @@
     "vite": "^8.1.7"
   },
   "dependencies": {
-    "@huggingface/transformers": "^3",
-    "@mozilla/readability": "^0.5.0",
+    "@huggingface/transformers": "^4.3.2",
+    "@mozilla/readability": "^0.6.0",
     "dexie": "^4.4.4"
   }
 }
