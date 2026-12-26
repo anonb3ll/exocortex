@@ -6,14 +6,28 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+
+# Only a newer push to the same pull request cancels a run. Pushes to main
+# each get their own group (run_id), so a back-to-back landing never loses the
+# middle commit's verification.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    # A green run takes about 2 minutes; leave room for a cold Chrome download.
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Actions are pinned by commit SHA
+        run: bash scripts/check-workflow-pins.sh
       - name: Scan introduced commits for credentials
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -22,9 +36,9 @@ jobs:
 
       # Before the identity gates: they run on bun (scripts/identity-match.ts).
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: latest
+          bun-version: "1.5.0"
 
       - name: Commit identity check
         run: |
